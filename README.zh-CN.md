@@ -4,9 +4,9 @@
 
 **在 Windows 上，让你的 AI 编程智能体共处一堂。** Asterhall 把 Codex、Claude Code、Antigravity 和 DeepSeek Harness 带进同一个项目。它们一起规划、互相提问、交接工作，换了新会话也能接着做。
 
-[![下载介绍视频](docs/zh/video.jpg)](https://github.com/jclluo/Asterhall/raw/main/docs/zh/asterhall.mp4)
+https://github.com/user-attachments/assets/ed06129f-7276-4112-ab3e-83948bdf85a1
 
-*[下载介绍视频](https://github.com/jclluo/Asterhall/raw/main/docs/zh/asterhall.mp4)，MP4，9 MB，约 100 秒，有配乐和字幕，没有旁白。视频和截图使用脚本智能体和虚构的项目。*
+*约 100 秒，有配乐和字幕，没有旁白。也可以[下载视频](https://github.com/jclluo/Asterhall/raw/main/docs/zh/asterhall.mp4)（MP4，9 MB）。视频和截图使用脚本智能体和虚构的项目。*
 
 [大厅](#大厅) · [会话](#会话) · [项目案头](#项目案头) · [团队指令](#智能体之间的沟通) · [快速开始](#快速开始) · [试用演示](#试用演示) · [本地数据](#本地数据)
 
