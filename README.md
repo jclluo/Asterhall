@@ -2,11 +2,11 @@
 
 **A shared home for your AI coding agents on Windows.** Bring Codex, Claude Code, Antigravity, and DeepSeek Harness into one conversation. Give each agent a role, ask them to compare plans, then let them work in separate copies of a project.
 
-![Four agents in Asterhall’s moonlit lounge, with General chat and the squad panel open](docs/team.png)
+![Four agents in Asterhall’s moonlit lounge with the squad panel open](docs/team.png)
 
-*The lounge with our four custom portraits and a sample roster. A fresh install uses the [default robot](docs/default.png). The character artwork is shown only in this preview.*
+*Our team uses custom portraits. A fresh install comes with the [default robot](docs/default.png). The character art appears only in the screenshots.*
 
-[Quick start](#quick-start) · [Agent-assisted setup](#agent-assisted-setup) · [Customize the team](#customize-the-team) · [Local data](#local-data)
+[Team walkthrough](#one-feature-four-agents) · [Quick start](#quick-start) · [Agent-assisted setup](#agent-assisted-setup) · [Customize the team](#customize-the-team) · [Local data](#local-data)
 
 ## How a session works
 
@@ -19,7 +19,59 @@ Open **Projects** to create a workspace or link an existing folder. Start a conv
 | **Solo Work** | One agent edits the selected folder directly. Review tool requests in the conversation. |
 | **Parallel Work** | Agents coordinate assignments and work in separate copies. Asterhall applies compatible edits automatically and holds overlapping or uncertain changes for review. |
 
-For a first run, select two agents in **Plan** and ask them to identify the smallest fix for a bug. Give one the implementation and the other the regression tests in **Parallel Work**. Open the integration report to compare versions of any files they both changed.
+## One feature, four agents
+
+Three players missed the last ferry while checking their maps. Should opening the map pause the boat for everyone?
+
+This walkthrough uses **Lantern Ferry**, a fictional multiplayer game. We rendered the screenshots in Asterhall with scripted conversations, project folders, activity, and test results.
+
+### Keep the project together
+
+Open **Lantern Ferry** to see its linked folder, team, and conversations. The playtest notes, design discussion, and implementation each have their own thread. The squad panel shows who’s working.
+
+![Lantern Ferry project with four teammates, three active agents, and separate playtest, planning, and implementation chats](docs/project.png)
+
+<details>
+<summary>See the project library and recent conversations</summary>
+
+![Projects shows three example workspaces with different teams, activity, and links to recent chats](docs/library.png)
+
+</details>
+
+### Let the team challenge a plan
+
+Select **Builder** and **Reviewer** in **Plan** and choose two rounds. They answer independently first. In the second round, Reviewer points out that one player could hold up the entire lobby. Builder agrees to keep the ferry moving and show a countdown in both views.
+
+![Two planning rounds in which Reviewer challenges the pause and Builder adopts a shared countdown](docs/plan.png)
+
+### Divide the work
+
+In **Parallel Work**, give Builder the clock, Scout the labels, and Tester the boarding checks. Each agent proposes files to edit. Asterhall posts the assignments in the conversation before work begins.
+
+| Give each agent a focus | See who owns each file |
+| --- | --- |
+| [![Parallel Work dialog with three individual assignments](docs/assign.png)](docs/assign.png) | [![Three proposed assignments and the resulting file ownership list](docs/ownership.png)](docs/ownership.png) |
+
+### Catch a bug together
+
+Builder asks Tester to check the final tick. With 0.4 seconds left, the map already says “Departed” while the player can still board. Builder changes the rounding rule and Scout confirms the wording for both views.
+
+![Live team updates showing Builder handing off a check, Tester finding a timing bug, and Scout confirming the fix](docs/handoff.png)
+
+<details>
+<summary>See the integration report and the team’s final checks</summary>
+
+Open **Files** to inspect the outputs or **Review changes** to compare versions. In this example, all three files applied cleanly.
+
+![Integration report with three applied files and final replies from Builder, Scout, and Tester](docs/results.png)
+
+</details>
+
+### Ask for a second opinion
+
+With your approval, Builder can ask Reviewer for a read-only check in a separate chat. Reviewer suggests opening the map with just three seconds left. Builder tries it, adds a regression test, and follows up in the same thread.
+
+![Builder asks Reviewer for an edge case and reports back after testing a late map opening](docs/peer.png)
 
 ## Quick start
 
@@ -28,7 +80,7 @@ Asterhall v0.1 runs on **Windows** with **Python 3.10+** and **Chrome or Edge**.
 From PowerShell, install a single Codex agent named **Builder** in a new folder.
 
 ```powershell
-git clone --branch v0.1 https://github.com/jclluo/Asterhall.git
+git clone https://github.com/jclluo/Asterhall.git
 Set-Location Asterhall
 $setup = '.\Workspace\setup_asterhall.py'
 $dest = Join-Path $HOME 'Asterhall-App'
