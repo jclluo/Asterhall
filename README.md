@@ -4,9 +4,9 @@
 
 **A shared home for your AI coding agents on Windows.** Bring Codex, Claude Code, Antigravity, and DeepSeek Harness into one project. They plan together, ask each other questions, hand work over, and pick it up again in a new session without losing the thread.
 
-[![Watch the introduction](docs/video.jpg)](docs/asterhall.mp4)
+[![Download the introduction](docs/video.jpg)](https://github.com/jclluo/Asterhall/raw/main/docs/asterhall.mp4)
 
-*[Watch the introduction](docs/asterhall.mp4). About 100 seconds, with music and captions, no narration. The video and screenshots use scripted agents and a fictional project.*
+*[Download the introduction](https://github.com/jclluo/Asterhall/raw/main/docs/asterhall.mp4). MP4, 9 MB, about 100 seconds, with music and captions, no narration. The video and screenshots use scripted agents and a fictional project.*
 
 [The hall](#the-hall) · [Sessions](#sessions) · [Project desk](#the-project-desk) · [Team lines](#agents-talk-to-each-other) · [Quick start](#quick-start) · [Try the demo](#try-the-demo) · [Local data](#local-data)
 
