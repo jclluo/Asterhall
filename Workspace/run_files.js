@@ -1,7 +1,7 @@
 'use strict';
 // The gallery and a single-file preview share the existing right panel.
 function mountWorkFiles(panel,thread,state,{show,menuAt,close,size}){
- panel.innerHTML=`<div class="bar"><h2>Work files</h2>
+ panel.innerHTML=say`<div class="bar"><h2>Work files</h2>
    <button type="button" class="rfRefresh" title="Refresh files" aria-label="Refresh files">${icon('restore')}</button>
    <button type="button" class="rfClose" title="Close files" aria-label="Close files">${icon('close')}</button></div>
   <div class="rfFilters">
@@ -18,9 +18,9 @@ function mountWorkFiles(panel,thread,state,{show,menuAt,close,size}){
  const find=key=>panel.querySelector('.rf'+key),grid=find('Grid'),run=find('Run'),agent=find('Agent'),
        kind=find('Kind'),search=find('Search'),count=find('Count'),refresh=find('Refresh');
  let closed=false,timer,revision=0,observer,queue=[],active=0,visible=[],data,runInfo,signature='';
- const urls=new Set(),label=i=>team[i]?.name||'Agent '+i;
+ const urls=new Set(),label=i=>team[i]?.name||say`Agent ${i}`;
  const ref=f=>({thread,agent:f.agent,asset:f.asset,run:data.run});
- const states={live:'Working copy',project:'Project',merged:'Merged',saved:'Saved copy'};
+ const states={live:say('Working copy'),project:say('Project'),merged:say('Merged'),saved:say('Saved copy')};
  const clean=()=>{
   observer?.disconnect();queue=[];
   for(const url of urls)URL.revokeObjectURL(url);
@@ -53,8 +53,7 @@ function mountWorkFiles(panel,thread,state,{show,menuAt,close,size}){
   const order=['image','video','audio','pdf','text','file'];
   visible=files.sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind));
   count.classList.toggle('live',!!runInfo?.active);
-  count.textContent=(runInfo?.active?'Live · ':'')+visible.length+' of '+data.files.length+' files'+(data.limited?' · Partial list':'')+
-   (runInfo&&!runInfo.parallel?' · By modification time':'');
+  count.textContent=say`${(runInfo?.active?say('Live · '):'')+visible.length} of ${data.files.length} files${data.limited?say(' · Partial list'):''}${runInfo&&!runInfo.parallel?say(' · By modification time'):''}`;
   grid.innerHTML=visible.map((f,i)=>{
     const n=f.asset.split('/').at(-1),glyph=({image:'layers',audio:'wave',video:'play',text:'notes',pdf:'notes'})[f.kind]||'clip';
     return `<button class="rfItem ${f.kind==='image'?'rfImage':''}" type="button" data-index="${i}" title="${esc(f.asset)}">
@@ -63,8 +62,8 @@ function mountWorkFiles(panel,thread,state,{show,menuAt,close,size}){
   }).join('');
   if(!visible.length){
    const empty=document.createElement('p');
-   empty.textContent=!runInfo?'Work files will appear here after a Work run.':data.files.length?'No matches. Try another filter.':
-     runInfo.active?'Waiting for the first file. This view refreshes automatically.':'No files found for this run.';
+   empty.textContent=!runInfo?say('Work files will appear here after a Work run.'):data.files.length?say('No matches. Try another filter.'):
+     runInfo.active?say('Waiting for the first file. This view refreshes automatically.'):say('No files found for this run.');
    grid.append(empty);
   }
   observer=new IntersectionObserver(entries=>{
@@ -95,12 +94,12 @@ function mountWorkFiles(panel,thread,state,{show,menuAt,close,size}){
    if(signature===next)return;
    signature=next;data=result;
    runInfo=data.runs.find(r=>r.id===data.run);
-   run.replaceChildren(...data.runs.map(r=>new Option((r.active?'Live · ':'')+
-     new Date(r.started).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+
+   run.replaceChildren(...data.runs.map(r=>new Option((r.active?say('Live · '):'')+
+     new Date(r.started).toLocaleString(locale,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+
      ' · '+r.agents.map(label).join(' + '),r.id)));
    run.disabled=!runInfo;
    if(runInfo){run.value=data.run;state.run=data.run}
-   agent.replaceChildren(new Option('All agents',''),...(runInfo?.agents||[]).map(i=>new Option(label(i),String(i))));
+   agent.replaceChildren(new Option(say('All agents'),''),...(runInfo?.agents||[]).map(i=>new Option(label(i),String(i))));
    agent.value=state.agent||'';kind.value=state.kind||'';search.value=state.search||'';
    render();
   }catch(e){
@@ -114,7 +113,7 @@ function mountWorkFiles(panel,thread,state,{show,menuAt,close,size}){
  }
  run.onchange=()=>{
   Object.assign(state,{run:run.value,agent:'',kind:'',search:'',scroll:0});
-  signature='';clean();data=null;grid.replaceChildren();count.textContent='Looking for files…';load();
+  signature='';clean();data=null;grid.replaceChildren();count.textContent=say('Looking for files…');load();
  };
  agent.onchange=kind.onchange=search.oninput=()=>{state.scroll=0;render()};
  refresh.onclick=()=>{signature='';load()};
@@ -135,14 +134,13 @@ function continueWork(id){
  if(i<0||hub.posting||!hub.ready)return;
  const request=posts.find(p=>p.id===reply.quote),name=team[i].name,setting=agentSetting(i),project=t.project;
  const zh=/[\u3400-\u9fff]/.test(request?.text||'');
- const prompt=zh?'只接着完成你上次未完成的部分。先核对项目里已合并的文件，保留已完成的成果，遵守之前的审批决定，验证剩余交付物。如仍受阻，明确说明缺哪项输入。\n\n原始请求（仅供参考）\n'+request.text.slice(0,1600):'Continue only your unfinished part of the quoted task. Check the current project for newly merged inputs, preserve completed work, and verify the remaining deliverables. Respect prior denials. If still blocked, identify the specific missing input.'+
-  (request?'\n\nOriginal request for context:\n'+request.text.slice(0,1600):'');
- dialog('Continue with '+esc(name),`<p>Send the quoted reply to <b>${esc(name)}</b> for one solo Work turn in <b>${esc(projectPath(t))}</b>. This agent can edit project files and may use account quota.</p>
+ const prompt=zh?'只接着完成你上次未完成的部分。先核对项目里已合并的文件，保留已完成的成果，遵守之前的审批决定，验证剩余交付物。如仍受阻，明确说明缺哪项输入。\n\n原始请求（仅供参考）\n'+request.text.slice(0,1600):say`Continue only your unfinished part of the quoted task. Check the current project for newly merged inputs, preserve completed work, and verify the remaining deliverables. Respect prior denials. If still blocked, identify the specific missing input.${request?say`\n\nOriginal request for context:\n${request.text.slice(0,1600)}`:''}`;
+ dialog(say`Continue with ${esc(name)}`,say`<p>Send the quoted reply to <b>${esc(name)}</b> for one solo Work turn in <b>${esc(projectPath(t))}</b>. This agent can edit project files and may use account quota.</p>
   <div class="sendPreview">${esc(reply.text.slice(0,420))}</div>
-  ${reply.heldFiles?'<p>This run had changes held for review. Check Review changes first. Only applied files are available to this turn.</p>':''}
+  ${reply.heldFiles?say`<p>This run had changes held for review. Check Review changes first. Only applied files are available to this turn.</p>`:''}
   <label for="rfPrompt">Follow-up</label><textarea rows="6" id="rfPrompt" maxlength="32000">${esc(prompt)}</textarea>
   <label class="share"><input id="rfHistory" type="checkbox"> Include up to 14 recent messages</label>
-  <div class="bottomButtons">${btn('dismiss','Cancel','','Cancel')}<button class="primary" id="rfContinue">Send to ${esc(name)}</button></div>`);
+  <div class="bottomButtons">${btn('dismiss',say('Cancel'),'',say('Cancel'))}<button class="primary" id="rfContinue">Send to ${esc(name)}</button></div>`);
  const submit=$('#rfContinue'),input=$('#rfPrompt');
  let prior,key;
  submit.onclick=async()=>{
@@ -156,7 +154,7 @@ function continueWork(id){
                     quote:reply.id,history,text,confirmed:true});
    if(submit.isConnected)modal.close();
    if(hub.polling)await hub.polling.catch(()=>{});
-   await refreshHub().catch(()=>notify('Saved. Reconnecting…'));
+   await refreshHub().catch(()=>notify(say('Saved. Reconnecting…')));
    if(current===t)$('#feed').scrollTop=$('#feed').scrollHeight;
   }catch(e){notify(e.message)}
   finally{hub.posting=false;submit.disabled=false;drawAttachments()}

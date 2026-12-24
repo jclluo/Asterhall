@@ -113,6 +113,7 @@ def serve(instance):
             except OSError:raise RuntimeError(f'Port {PORT} is already in use. The existing listener was left alone.')
             with server:
                 collab.start()
+                collab.language.load(collab.DATA)
                 collab.alerts.start(collab.DATA,PORT)
                 threading.Thread(target=asterhall.release_idle_model,daemon=True).start()
                 threading.Thread(target=server.serve_forever,args=(.2,),daemon=True).start()

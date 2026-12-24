@@ -9,7 +9,9 @@ import sys
 import threading
 import unicodedata
 
+import language
 import parallel
+from language import say
 
 # Never accept an approval flag, refspec, executable or URL from HTTP or agent output.
 _review = threading.Lock()
@@ -219,7 +221,7 @@ def review_window(root,review):
     ink='#f0eefb'
     dim='#bcbcd1'
     accent='#c2afff'
-    root.title('Asterhall · Review Git push')
+    root.title('Asterhall · '+say('Review Git push'))
     root.configure(bg=base,padx=20,pady=17)
     root.minsize(460,400)
     width=min(780,root.winfo_screenwidth()-72)
@@ -235,12 +237,12 @@ def review_window(root,review):
         item=tk.Label(root,text=value,anchor='w',justify='left',bg=base,fg=color,font=font,wraplength=width-55)
         item.pack(fill='x',pady=pad)
         return item
-    label('Review Git push',ink,('Segoe UI Semibold',17))
+    label(say('Review Git push'),ink,('Segoe UI Semibold',17))
     label(review['url'],accent,('Segoe UI Semibold',12))
-    label('Branch   '+review['branch'],ink,('Segoe UI Semibold',11))
+    label(say('Branch')+'   '+review['branch'],ink,('Segoe UI Semibold',11))
     label(display(review['folder']),dim)
-    label('From   '+review['base'],dim,('Consolas',10))
-    label('To     '+review['head'],ink,('Consolas',10))
+    label(say('From')+'   '+review['base'],dim,('Consolas',10))
+    label(say('To')+'     '+review['head'],ink,('Consolas',10))
     actions=tk.Frame(root,bg=base)
     actions.pack(side='bottom',fill='x',pady=(10,0))
     def button(text,approved):
@@ -249,13 +251,13 @@ def review_window(root,review):
                     command=lambda:finish(approved))
         b.pack(side='right',padx=(9,0))
         return b
-    button('Approve & push',True)
-    cancel=button('Cancel',False)
-    notice=tk.Label(root,text='Only the commits shown will be pushed. This can trigger deployments. Uncommitted files stay local.',
+    button(say('Approve & push'),True)
+    cancel=button(say('Cancel'),False)
+    notice=tk.Label(root,text=say('Only the commits shown will be pushed. This can trigger deployments. Uncommitted files stay local.'),
                     wraplength=width-55,bg=base,fg=dim,justify='left',anchor='w',font=('Segoe UI',10))
     notice.pack(side='bottom',fill='x',pady=(10,0))
     count=len(review['commits'])
-    label(f"{count} outgoing commit{'s' if count!=1 else ''}   ·   {len(review['files'])} changed files",ink,('Segoe UI Semibold',11),7)
+    label(say('{0} outgoing commit' if count==1 else '{0} outgoing commits',count)+'   ·   '+say('{0} changed files',len(review['files'])),ink,('Segoe UI Semibold',11),7)
     body=tk.Frame(root,bg=base)
     body.pack(fill='both',expand=True)
     scroll=tk.Scrollbar(body)
@@ -275,6 +277,7 @@ def review_window(root,review):
 
 if __name__=='__main__' and sys.argv[1:]==['--confirm']:
     import tkinter as tk
+    language.load(Path(__file__).resolve().parent.parent/'AsterhallData')
     app=tk.Tk()
     review_window(app,json.loads(sys.stdin.buffer.read()))
     app.mainloop()

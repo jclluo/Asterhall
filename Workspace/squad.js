@@ -1,52 +1,53 @@
 'use strict';
 // Model choices are Asterhall-local. Running jobs retain the settings reviewed at Send.
+const effortName=v=>say(v[0].toUpperCase()+v.slice(1));
 function settingSummary(i) {
  const setting=agentSetting(i)||{};
- return (setting.model||'Provider default')+' · '+(setting.effort?setting.effort[0].toUpperCase()+setting.effort.slice(1):'Default effort');
+ return (setting.model||say('Provider default'))+' · '+(setting.effort?effortName(setting.effort):say('Default effort'));
 }
 function showAgent(i){
  const a=hub.agents[i],p=team[i];
- if(!a||!hub.models?.[i])return notify('Waiting for Asterhall…');
+ if(!a||!hub.models?.[i])return notify(say('Waiting for Asterhall…'));
  const project=activeProject(),scope=project?.team.includes(i)?project:null;
  const selected=agentSetting(i,scope),ids=hub.models[i];
  const option=(id,value,title=id)=>`<option value="${esc(id)}" ${id===value?'selected':''}>${esc(title)}</option>`;
  const custom=selected.model&&!ids.includes(selected.model);
  const current=custom?'custom':selected.model;
- const modelLabel=p.provider==='deepseek'?'Desktop default':'Provider default';
- dialog(p.name,`<div class="bio" style="--t:${p.tint}">${avatar(i,true)}<div><h3>${esc(a.engine)}</h3>
- <p>${esc(p.role)} · ${esc(p.work)}</p></div></div>
+ const modelLabel=p.provider==='deepseek'?say('Desktop default'):say('Provider default');
+ dialog(p.name,say`<div class="bio" style="--t:${p.tint}">${avatar(i,true)}<div><h3>${esc(a.engine)}</h3>
+ <p>${esc(p.role)} · ${esc(say(p.work))}</p></div></div>
  <div class="checkBar"><span id="agentHealth" role="status"></span><button id="scanNow">Check now</button></div>
- <div class="plugInfo">${esc(hub.plugins?.[i]||'Native profile')} · CLI profile</div>
+ <div class="plugInfo">${esc(say(hub.plugins?.[i]||'Native profile'))} · CLI profile</div>
  <form id="agentOptions" class="agentOptions">
- <div class="settingScope">${scope?`<span>${icon('layers')} ${esc(scope.title)}</span><label><input id="inheritOptions" type="checkbox" ${scope.settings[i]?'':'checked'}> Use global settings</label>`:'Global settings'}</div>
- <label>Model<select id="modelChoice">${option('',current,modelLabel)}${ids.map(id=>option(id,current)).join('')}${p.provider==='deepseek'?'':option('custom',current,'Other model ID…')}</select></label>
+ <div class="settingScope">${scope?say`<span>${icon('layers')} ${esc(scope.title)}</span><label><input id="inheritOptions" type="checkbox" ${scope.settings[i]?'':'checked'}> Use global settings</label>`:say('Global settings')}</div>
+ <label>Model<select id="modelChoice">${option('',current,modelLabel)}${ids.map(id=>option(id,current)).join('')}${p.provider==='deepseek'?'':option('custom',current,say('Other model ID…'))}</select></label>
  <label id="customLabel" hidden>Model ID<input id="customModel" maxlength="96" autocomplete="off" value="${custom?esc(selected.model):''}"></label>
- <label>Thinking effort<select id="effortChoice">${option('',selected.effort,'Provider default')}${hub.efforts[i].map(v=>option(v,selected.effort,v[0].toUpperCase()+v.slice(1))).join('')}</select></label>
+ <label>Thinking effort<select id="effortChoice">${option('',selected.effort,say('Provider default'))}${hub.efforts[i].map(v=>option(v,selected.effort,effortName(v))).join('')}</select></label>
  <small id="modelHelp"></small>
  <div role="alert" class="issue" id="settingError"></div>
  <div class="bottomButtons"><button type="button" id="resetChoice">Reset</button><button class="primary" type="submit">Save settings</button></div>
  </form>
  ${sessionPanel(i)}
- <div class="bottomButtons profileLinks">${btn('find:'+i,'Find in the hall','house','Find in the hall')}${btn('newDM:'+i,'New direct message','message','New chat')}</div>`);
+ <div class="bottomButtons profileLinks">${btn('find:'+i,say('Find in the hall'),'house',say('Find in the hall'))}${btn('newDM:'+i,say('New direct message'),'message',say('New chat'))}</div>`);
  bindSessions();
  const form=$('#agentOptions'),model=$('#modelChoice'),effort=$('#effortChoice'),other=$('#customModel');
  const inherit=$('#inheritOptions');
  const health=$('#agentHealth'),scan=$('#scanNow'),issue=$('#settingError');
  function update(){
    const a=hub.agents[i];
-   health.textContent=a.installed?'Connected · '+a.version:'Unavailable · Rechecking automatically';
+   health.textContent=a.installed?say`Connected · ${a.version}`:say('Unavailable · Rechecking automatically');
    health.classList.toggle('online',a.installed)
  }
  form.refreshHealth=update;update();
  scan.onclick=async()=>{
-   scan.disabled=true;scan.textContent='Checking…';
+   scan.disabled=true;scan.textContent=say('Checking…');
    try{
      const data=await api('rescan',{});
      hub.agents=data.agents;
-     team.forEach((p,n)=>p.state=!hub.agents[n].installed?'Unavailable':p.working?'Working':hub.jobs.some(j=>j.agent===n)?'Next in line':'Idle');
+     team.forEach((p,n)=>p.state=!hub.agents[n].installed?say('Unavailable'):p.working?say('Working'):hub.jobs.some(j=>j.agent===n)?say('Next in line'):say('Idle'));
      update();drawCards();
-   }catch{health.textContent='Check failed. Retrying automatically.'}
-   finally{scan.disabled=false;scan.textContent='Check now'}
+   }catch{health.textContent=say('Check failed. Retrying automatically.')}
+   finally{scan.disabled=false;scan.textContent=say('Check now')}
  };
  function sync(){
    $('#customLabel').hidden=model.value!=='custom';other.required=model.value==='custom';
@@ -54,7 +55,7 @@ function showAgent(i){
      o.disabled=p.provider==='codex'&&((model.value==='gpt-5.5'&&['max','ultra'].includes(o.value))||(model.value.includes('luna')&&o.value==='ultra'));
      if(o.disabled&&o.selected)effort.value=''
    }
-   $('#modelHelp').textContent=(scope?'Applies to future runs in this project. ':'Applies to future Asterhall runs. ')+(p.provider==='deepseek'&&!model.value&&effort.value?'An effort override uses deepseek-flash.':'Availability depends on your provider and account.');
+   $('#modelHelp').textContent=(scope?say('Applies to future runs in this project. '):say('Applies to future Asterhall runs. '))+(p.provider==='deepseek'&&!model.value&&effort.value?say('An effort override uses deepseek-flash.'):say('Availability depends on your provider and account.'));
  }
  model.onchange=effort.onchange=other.oninput=()=>{if(inherit)inherit.checked=false;sync()};sync();
  if(inherit)inherit.onchange=()=>{
@@ -67,7 +68,7 @@ function showAgent(i){
    e.preventDefault();const submit=form.querySelector('.primary');submit.disabled=true;
    try{
     const setting={model:model.value==='custom'?other.value.trim():model.value,effort:effort.value};
-    if(model.value==='custom'&&!setting.model)throw Error('Enter a model ID.');
+    if(model.value==='custom'&&!setting.model)throw Error(say('Enter a model ID.'));
     const saved=await api('settings',{agent:i,setting,project:scope?.id,inherit:!!inherit?.checked});
     if(saved.projects)hub.projects=saved.projects;else hub.settings[i]=saved.setting;
     drawCards();if(projectPage)projectBoard();if(!isHome)drawRouting();
@@ -82,36 +83,36 @@ function updateSelection(next){
  hub.selected=next;
 }
 async function reviewChanges(id){
- dialog('Review changes','<section id="changeList">Reading saved versions…</section>');
+ dialog(say('Review changes'),say`<section id="changeList">Reading saved versions…</section>`);
  const list=$('#changeList');
  try{
   const data=await api('changes?batch='+id);
   if(!list.isConnected)return;
   const held=data.changes.filter(c=>c.choice==null),done=data.changes.filter(c=>c.choice!=null);
-  const person=i=>i===-1?'Kept project version':team[i].name;
-  const rows=held.map(c=>`<button class="reviewRow" data-action="diff:${id}:${c.index}"><span>${esc(c.path)}<small>${esc(c.reason)} · ${c.authors.map(person).join(', ')}</small></span>${icon('go')}</button>`);
-  list.innerHTML=`<small>${esc(data.folder)}</small><p>${held.length} awaiting review · ${done.length} settled</p>${rows.join('')}
-   ${done.length?`<details class="book"><summary>Settled files · ${done.length}</summary>${done.map(c=>`<div class="reviewRow"><span>${esc(c.path)}<small>${person(c.choice)}</small></span></div>`).join('')}</details>`:''}
+  const person=i=>i===-1?say('Kept project version'):team[i].name;
+  const rows=held.map(c=>`<button class="reviewRow" data-action="diff:${id}:${c.index}"><span>${esc(c.path)}<small>${esc(say(c.reason))} · ${c.authors.map(person).join(locale?'、':', ')}</small></span>${icon('go')}</button>`);
+  list.innerHTML=say`<small>${esc(data.folder)}</small><p>${held.length} awaiting review · ${done.length} settled</p>${rows.join('')}
+   ${done.length?say`<details class="book"><summary>Settled files · ${done.length}</summary>${done.map(c=>`<div class="reviewRow"><span>${esc(c.path)}<small>${person(c.choice)}</small></span></div>`).join('')}</details>`:''}
    <small>Saved locally under AsterhallData/parallel/${esc(id)}</small>`
  }catch(err){list.textContent=err.message}
 }
 async function compareChange(id,index){
- dialog('Choose a version',`<section id="diffList">Comparing files…</section>${btn('reviewRun:'+id,'Back to changes','back','All changes')}`);
+ dialog(say('Choose a version'),say`<section id="diffList">Comparing files…</section>${btn('reviewRun:'+id,say('Back to changes'),'back',say('All changes'))}`);
  const list=$('#diffList');
  try{
   const data=await api('changes?batch='+id+'&index='+index);
   if(!list.isConnected)return;
-  list.innerHTML=`<p>${esc(data.folder)} / ${esc(data.path)} · Compare against the project</p>
+  list.innerHTML=say`<p>${esc(data.folder)} / ${esc(data.path)} · Compare against the project</p>
    <button class="primary" data-choose="-1">Keep project version</button>
    ${data.variants.map(v=>`<div class="variant"><b>${team[v.agent].name}</b><pre>${esc(v.diff)}</pre>
-   <button data-choose="${v.agent}">${v.delete?'Approve deletion':'Use '+team[v.agent].name+'’s file'}</button></div>`).join('')}
+   <button data-choose="${v.agent}">${v.delete?say('Approve deletion'):say`Use ${team[v.agent].name}’s file`}</button></div>`).join('')}
    <small>Preview limited to 500 lines and 6,000 characters. Check the full files in AsterhallData/parallel/${esc(id)}/${index} before applying.</small>
    <div id="reviewError" role="alert" class="issue"></div>`;
   list.onclick=async e=>{
     const b=e.target.closest('[data-choose]');if(!b||b.disabled)return;
     if(!b.dataset.confirm){
       for(const el of list.querySelectorAll('[data-confirm]')){el.textContent=el.dataset.confirm;delete el.dataset.confirm}
-      b.dataset.confirm=b.textContent;b.textContent='Confirm · '+b.textContent;return
+      b.dataset.confirm=b.textContent;b.textContent=say`Confirm · ${b.textContent}`;return
     }
     const error=$('#reviewError');b.disabled=true;
     try{

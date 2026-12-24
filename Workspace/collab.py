@@ -9,6 +9,7 @@ import deepseek_acp, chatfiles, work_tools, git_review
 import archive, mail, packets, relay, sessions, signals
 import profiles as roster
 import alerts
+import language
 from profiles import NAMES, ENGINES, provider
 
 BASE=Path(__file__).resolve().parent.parent
@@ -845,6 +846,9 @@ def desk_action(path,args):
 def action(path,args,uploads=()):
     if not isinstance(args,dict):raise ValueError('Invalid request.')
     if path=='git-review':return git_review.action(sys.modules[__name__],args)
+    if path=='language':
+        language.choose(args.get('language'))
+        return dict(language=language.current())
     if path=='alerts' and alerts.inbox:return alerts.inbox.settings(args)
     if path in ('tool-decision','tool-details'):
         with LOCK:

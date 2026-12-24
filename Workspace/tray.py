@@ -6,6 +6,7 @@ import struct
 import threading
 
 import desktop
+from language import say
 
 shell = c.WinDLL('shell32', use_last_error=True)
 kernel = c.WinDLL('kernel32', use_last_error=True)
@@ -83,10 +84,10 @@ def icon_resource():
 
 def caption(count, draining):
     if draining:
-        return 'Asterhall · Finishing work'
+        return say('Asterhall · Finishing work')
     if count:
-        return f'Asterhall · {count} active ' + ('agent' if count == 1 else 'agents')
-    return 'Asterhall · Running'
+        return say('Asterhall · {0} active agent' if count == 1 else 'Asterhall · {0} active agents', count)
+    return say('Asterhall · Running')
 
 
 class Tray:
@@ -155,8 +156,8 @@ class Tray:
             count, draining = self.status()
             append(menu, 1, 0, caption(count, draining))
             append(menu, 0x800, 0, None)
-            append(menu, 0, OPEN, '&Open Asterhall')
-            append(menu, 1 if draining else 0, END, 'E&nd Asterhall after work' if count else 'E&nd Asterhall')
+            append(menu, 0, OPEN, say('&Open Asterhall'))
+            append(menu, 1 if draining else 0, END, say('E&nd Asterhall after work' if count else 'E&nd Asterhall'))
             foreground(hwnd)
             selected = popup(menu, 0x102, point.x, point.y, 0, hwnd, None)
             post(hwnd, 0, 0, 0)

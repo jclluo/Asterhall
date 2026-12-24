@@ -185,7 +185,7 @@ dialog .bar{margin-bottom:16px}dialog p{color:#b5b9cf;margin:12px 0;line-height:
 .respond{padding:4px;color:var(--dim)}.respond svg{width:14px;height:14px}
 .excerpt{color:#d9dbe8;font-size:15px;line-height:1.67;overflow-wrap:anywhere}
 .excerpt summary,.book summary{cursor:pointer;overflow-wrap:anywhere}
-.excerpt[open] summary{font-size:0}.excerpt[open] summary b{font-size:0}.excerpt[open] summary b:after{content:"Collapse";font-size:12px}
+.excerpt[open] summary{font-size:0}.excerpt[open] summary b{font-size:0}.excerpt[open] summary b:after{content:var(--word-collapse,"Collapse");font-size:12px}
 .excerpt b{font-weight:550;font-size:13px;color:var(--accent)}
 .fileItem,.targetRow{display:flex;min-width:0;align-items:center;gap:10px;margin:9px 0 0;padding:12px 14px;background:#ffffff06;border:1px solid var(--line);border-radius:11px;color:var(--fg);text-decoration:none;font-size:13px;cursor:pointer}
 .fileItem svg{color:var(--accent);width:16px}.fileItem:hover,.targetRow:hover{background:var(--hover)}
@@ -328,3 +328,7 @@ article code,.excerpt code{font-family:Consolas,monospace;font-size:.93em;paddin
 @container (max-width:390px){.roomDock .picked span{display:none}.roomDock .current{padding-inline:5px}}
 @container (max-height:520px){.roomDock{bottom:7px}.roomDock button{min-height:29px}.hero span{font-size:10px;padding:2px 7px;min-height:18px}.roomTitle,.roomControls{top:9px}}
 @media(prefers-reduced-motion:reduce){.roomView *,.roomView *::before,.roomView *::after{transition:none!important;animation:none!important}}
+.languageChoice{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:16px}.languageChoice small{display:block;margin-top:2px}.languageChoice select{flex:none}
+/* Chinese */
+:root:lang(zh){text-autospace:normal;--word-collapse:"收起";--word-loading:"正在加载预览…";font-family:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif}
+:lang(zh) :is(h1,h2,h3){letter-spacing:0}

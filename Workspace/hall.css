@@ -1,5 +1,6 @@
 /* The hall: a live section through the palace */
 :root{--display:"Sitka Display","Sitka Text",Georgia,"Microsoft YaHei",serif;--rose:#f29a8e;--verdigris:#7cc4b5;--brass:#d9b679;--ink:#181931;--panel:#202140}
+:root:lang(zh){--display:"Sitka Display",Georgia,"Noto Serif SC","Source Han Serif SC","Microsoft YaHei",serif}
 h1,.panelHead h2,.hallSheet h2,dialog>.bar h2,.brand{font-family:var(--display);letter-spacing:-.012em;font-weight:600}
 #home[data-sky=day]{background:#5fa9cf}#home[data-sky=dusk]{background:#20235a}#home[data-sky=station]{background:#04081e}
 .hallScroll{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}

@@ -4,13 +4,13 @@
 const palace=(()=>{
  const STAGE={x:112,y:36,w:1376,h:846},GROUND=800,TAU=Math.PI*2;
  const rooms={
-  observatory:{name:'Observatory',x:612,y:92,w:376,h:270,floor:362,col:'C',span:[676,950]},
-  council:{name:'Council',x:560,y:380,w:480,h:206,floor:586,col:'C',span:[640,960]},
-  salon:{name:'Salon',x:560,y:604,w:480,h:196,floor:800,col:'C',span:[622,978]},
-  archive:{name:'Archive',x:196,y:404,w:322,h:182,floor:586,col:'L',span:[250,464]},
-  workshop:{name:'Workshop',x:196,y:604,w:322,h:196,floor:800,col:'L',span:[246,470]},
-  post:{name:'Post room',x:1082,y:404,w:322,h:182,floor:586,col:'R',span:[1132,1350]},
-  gate:{name:'Gatehouse',x:1082,y:604,w:322,h:196,floor:800,col:'R',span:[1128,1330]}
+  observatory:{name:say('Observatory'),x:612,y:92,w:376,h:270,floor:362,col:'C',span:[676,950]},
+  council:{name:say('Council'),x:560,y:380,w:480,h:206,floor:586,col:'C',span:[640,960]},
+  salon:{name:say('Salon'),x:560,y:604,w:480,h:196,floor:800,col:'C',span:[622,978]},
+  archive:{name:say('Archive'),x:196,y:404,w:322,h:182,floor:586,col:'L',span:[250,464]},
+  workshop:{name:say('Workshop'),x:196,y:604,w:322,h:196,floor:800,col:'L',span:[246,470]},
+  post:{name:say('Post room'),x:1082,y:404,w:322,h:182,floor:586,col:'R',span:[1132,1350]},
+  gate:{name:say('Gatehouse'),x:1082,y:604,w:322,h:196,floor:800,col:'R',span:[1128,1330]}
  };
  const LIFT={L:539,R:1061},STAIR=648,DOOR={x:1352,y:752};
  const skies={

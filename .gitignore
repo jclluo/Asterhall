@@ -28,9 +28,11 @@
 !/Workspace/briefing.js
 !/Workspace/capture.js
 !/Workspace/chatfiles.py
+!/Workspace/chinese.json
 !/Workspace/collab.py
 !/Workspace/deepseek_acp.py
 !/Workspace/demo.py
+!/Workspace/demo_chinese.py
 !/Workspace/desk.css
 !/Workspace/desk.js
 !/Workspace/desktop.py
@@ -42,6 +44,8 @@
 !/Workspace/headless.py
 !/Workspace/icons.js
 !/Workspace/index.html
+!/Workspace/language.js
+!/Workspace/language.py
 !/Workspace/mail.py
 !/Workspace/notice_link.py
 !/Workspace/packets.py
@@ -75,6 +79,7 @@
 !/Workspace/test_desktop.py
 !/Workspace/test_discussion.py
 !/Workspace/test_git_review.py
+!/Workspace/test_language.py
 !/Workspace/test_parallel.py
 !/Workspace/test_peer.py
 !/Workspace/test_projects.py

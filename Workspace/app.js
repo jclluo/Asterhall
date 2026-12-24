@@ -16,7 +16,7 @@ function read(k,def=''){
 function write(k,s){
  memory[k]=s;
  try{localStorage.setItem(storePrefix+k,s);unsaved.delete(k);return true}
- catch{unsaved.add(k);notify('Browser storage is unavailable. Export your note before closing.');return false}
+ catch{unsaved.add(k);notify(say('Browser storage is unavailable. Export your note before closing.'));return false}
 }
 function readMany(k){try{const arr=JSON.parse(read(k,'[]'));return Array.isArray(arr)?arr:[]}catch{return []}}
 function notify(text){
@@ -31,13 +31,21 @@ const find=id=>all().find(t=>t.id===id);
 const messages=t=>t.connected?[...(t.id.startsWith('dm')?readMany('posts.'+t.id):[]),...feedFor(t.id)]:readMany('posts.'+t.id);
 const short=matchMedia('(max-width: 1120px)'),narrow=matchMedia('(max-width: 760px)');
 let current=find(read('last'))||builtins[0]||{id:'general'},isHome=true,side='squad',hiddenSquad=false,homeSquad=false,activeVoice=null,noteOpen=false,drawer=false,chooseScene;
-const nameOf=p=>p.author===-2?'Asterhall':p.author<0?hub.owner:team[p.author]?.name||'Unknown agent';
+const nameOf=p=>p.author===-2?'Asterhall':p.author<0?hub.owner:team[p.author]?.name||say('Unknown agent');
 
-const today=()=>new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+// Drafts and notes are already in browser storage, so a reload keeps them.
+async function changeLanguage(e){
+ const box=e.currentTarget,before=document.documentElement.dataset.language;
+ if(activeVoice){box.value=before;return notify(say('Finish or discard your dictation first.'))}
+ box.disabled=true;
+ try{await api('language',{language:box.value});location.reload()}
+ catch(err){box.value=before;box.disabled=false;notify(err.message)}
+}
+const today=()=>new Date().toLocaleTimeString(locale||'en-US',{hour:'numeric',minute:'2-digit'});
 const voice=createDictation({onState:voiceDisplay,onWords:addPhrase,notify});
 // The original sticky key stays separate from personal notes and thread drafts.
 const noteEditors={note:thought,personalNote:$('#draftNote')};
-const noteNames={note:'Sticky note',personalNote:'Draft note'};
+const noteNames={note:say('Sticky note'),personalNote:say('Draft note')};
 let noteKey='note';
 for(const [key,editor] of Object.entries(noteEditors)){
  editor.value=read(key);
@@ -48,30 +56,30 @@ $('#lang').value=read('lang','auto');
 manor.restore(+read('sky',0)||0);
 function navList(){navProjects()}
 function drawCards(){
- $('#squad').innerHTML=`<div class="bar"><h2>Squad <span>${String(team.length).padStart(2,'0')}</span></h2>${btn('team','Close squad','close')}</div><div class="privacy">${hub.ready?(hub.jobs.length?hub.jobs.length+' active · Asterhall':'No active runs · Asterhall'):'Reconnecting…'}</div>
+ $('#squad').innerHTML=say`<div class="bar"><h2>Squad <span>${String(team.length).padStart(2,'0')}</span></h2>${btn('team',say('Close squad'),'close')}</div><div class="privacy">${hub.ready?(hub.jobs.length?say`${hub.jobs.length} active · Asterhall`:say('No active runs · Asterhall')):say('Reconnecting…')}</div>
  <div class="cards">${team.map((p,i)=>`<button data-action="profile:${i}" class="resident" style="--t:${p.tint}"><div class="cardSky"><i></i>${avatar(i,true,p.working?'work':p.sprite==='sun'?'read':'idle')}</div><strong>${p.name}</strong><small title="${esc(settingSummary(i))}">${esc(agentSetting(i)?.model||p.engine)}</small><span>${dot(i)}${p.state}</span>${gauge(manor.sessionOf(i),true)}</button>`).join('')}</div>
- <div class="resume">${isHome?`<div>Continue conversation</div>${btn('chat',current.title,'message',`<span>${esc(current.title)}</span>${icon('arrow')}`)}`:`<div>Workspace</div>${btn('home','Return to the hall','house','<span>Back to the hall</span>'+icon('arrow'))}`}</div>`;
+ <div class="resume">${isHome?say`<div>Continue conversation</div>${btn('chat',current.title,'message',`<span>${esc(current.title)}</span>${icon('arrow')}`)}`:say`<div>Workspace</div>${btn('home',say('Return to the hall'),'house',say`<span>Back to the hall</span>${icon('arrow')}`)}`}</div>`;
 }
 function chooseView(id,focusMsg=''){
  filePreview.clear();
  if(drawer)closeNav();
  if(modal.open)modal.close();
  if(activeVoice?.target.startsWith('chat')&&id!==current.id){
-   voice.stop();notify('Finishing dictation in the original draft.');
+   voice.stop();notify(say('Finishing dictation in the original draft.'));
  }
  projectPage=null;$('#projectView').hidden=true;
  const next=find(id);isHome=!next;
  if(next){const switched=next!==current||isHome||hub.thread!==next.id;current=next;write('last',current.id);if(switched){hub.thread=next.id;startThread()}}
  history.replaceState(null,'',isHome?'#home':'#chat/'+current.id);
  if(short.matches){side=noteOpen?'note':'none';drawer=false}
- document.title='Asterhall · '+(isHome?'Hall':current.title);
- $('#heading').innerHTML=`${icon(isHome?'house':current.member!=null?'message':'hash')}<b>${isHome?'Hall':esc(current.title)}</b><span class="local">${isHome||!current.connected?'Local':current.archived?'Archived':'Asterhall'}</span>`;
+ document.title='Asterhall · '+(isHome?say('Hall'):current.title);
+ $('#heading').innerHTML=`${icon(isHome?'house':current.member!=null?'message':'hash')}<b>${isHome?say('Hall'):esc(current.title)}</b><span class="local">${isHome||!current.connected?say('Local'):current.archived?say('Archived'):'Asterhall'}</span>`;
  updateProjectBadge();
  $('#room').hidden=isHome;$('#home').hidden=!isHome;
  $('#workFiles').hidden=$('#roomInfo').hidden=isHome||!current.connected;
  if(isHome)manor.render();
  else{
-   message.value=read('draft.'+current.id);message.placeholder=`Message ${current.member!=null?current.title:'the team'}…`;
+   message.value=read('draft.'+current.id);message.placeholder=say`Message ${current.member!=null?current.title:say('the team')}…`;
    drawFeed(focusMsg);drawRouting();resizeInput();
  }
  if(activeVoice)voiceDisplay(activeVoice,true);
@@ -84,15 +92,15 @@ function drawFeed(focus=''){
    manor.paint();$('#feed').scrollTop=$('#feed').scrollHeight;return
  }
  let posts=messages(current),samples=current.sample||[];
- const intro=current.member!=null?`Your private thread with ${current.title}. Messages stay in this browser.`:samples.length?'A shared home for the team. Where should everyone work and unwind?':'A local conversation. You can collect ideas and test message drafts here.';
+ const intro=current.member!=null?say`Your private thread with ${current.title}. Messages stay in this browser.`:samples.length?say('A shared home for the team. Where should everyone work and unwind?'):say('A local conversation. You can collect ideas and test message drafts here.');
  const markup=(p,items)=>{
   const i=p.author,q=items.find(m=>m.id===p.quote);
-  return `<article data-post="${esc(p.id)}">${i>=0?avatar(i):'<span class="me">You</span>'}<div><div class="by"><strong>${esc(nameOf(p))}</strong>${i>=0?`<small>${team[i].engine}</small>`:''}<time>${esc(p.at)}</time></div>
-  ${q?`<button class="quoted" data-action="quote:${esc(q.id)}"><b>${icon('back')}${esc(nameOf(q))} · Round 1</b><span>${esc(q.text)}</span></button>`:''}
+  return `<article data-post="${esc(p.id)}">${i>=0?avatar(i):say`<span class="me">You</span>`}<div><div class="by"><strong>${esc(nameOf(p))}</strong>${i>=0?`<small>${team[i].engine}</small>`:''}<time>${esc(p.at)}</time></div>
+  ${q?say`<button class="quoted" data-action="quote:${esc(q.id)}"><b>${icon('back')}${esc(nameOf(q))} · Round 1</b><span>${esc(q.text)}</span></button>`:''}
   <p>${esc(p.text)}</p></div></article>`;
  };
- $('#history').innerHTML=`<section class="brief"><div class="eyebrow">${samples.length?'Planning · Sample thread':current.member!=null?'Direct message':'Conversation'}</div><h1>${esc(current.title)}</h1><p>${esc(intro)}</p></section>
- ${samples.map(p=>markup(p,samples)).join('')}${posts.length&&samples.length?'<div class="divider">Local messages</div>':''}${posts.map(p=>markup(p,posts)).join('')}`;
+ $('#history').innerHTML=`<section class="brief"><div class="eyebrow">${samples.length?say('Planning · Sample thread'):current.member!=null?say('Direct message'):say('Conversation')}</div><h1>${esc(current.title)}</h1><p>${esc(intro)}</p></section>
+ ${samples.map(p=>markup(p,samples)).join('')}${posts.length&&samples.length?say`<div class="divider">Local messages</div>`:''}${posts.map(p=>markup(p,posts)).join('')}`;
  manor.paint();
  $('#feed').scrollTop=posts.length?$('#feed').scrollHeight:0;
 }
@@ -138,7 +146,7 @@ function showNote(open=true,focus=true,key=noteKey){
  if(!Object.hasOwn(noteEditors,key))return;
  if((!open||key!==noteKey)&&activeVoice?.target===noteKey){
    voice.stop();
-   if(activeVoice?.phase==='error'){notify('Retry or discard the pending recording first.');return}
+   if(activeVoice?.phase==='error'){notify(say('Retry or discard the pending recording first.'));return}
  }
  if(open&&(!noteOpen||key!==noteKey))$('#dest').value=current.archived?defaultChat().id:current.id;
  if(open&&key!==noteKey){
@@ -149,7 +157,7 @@ function showNote(open=true,focus=true,key=noteKey){
    $('#note').classList.toggle('personal',personal);
    $('#stickyTab').setAttribute('aria-pressed',String(!personal));
    $('#draftTab').setAttribute('aria-pressed',String(personal));
-   $('#noteHint').textContent=personal?'Just for you. Kept out of chat.':'For your next message. You choose what to add.';
+   $('#noteHint').textContent=personal?say('Just for you. Kept out of chat.'):say('For your next message. You choose what to add.');
    $('.noteFooter').hidden=personal;
    $('#note').scrollTop=0;
    voiceDisplay(activeVoice,true);
@@ -166,9 +174,9 @@ function toggleTeam(force=false){
 }
 function noteStats(){
  const editor=noteEditors[noteKey],l=editor.selectionEnd-editor.selectionStart;
- $('#count').textContent=l?`${l} selected`:`${editor.value.length.toLocaleString()} characters`;
- $('#saved').textContent=unsaved.has(noteKey)?'Session only':editor.value?'Saved locally':'Blank note';
- $('#insert').innerHTML=icon('arrow')+(l?'Insert selection':'Add to message');
+ $('#count').textContent=l?say`${l} selected`:say`${editor.value.length.toLocaleString()} characters`;
+ $('#saved').textContent=unsaved.has(noteKey)?say('Session only'):editor.value?say('Saved locally'):say('Blank note');
+ $('#insert').innerHTML=icon('arrow')+(l?say('Insert selection'):say('Add to message'));
  $('#insert').disabled=noteKey!=='note'||!thought.value.trim()||!!activeVoice;
  for(const n of ['copy','export','clear'])$('[data-action='+n+']').disabled=!editor.value||n==='clear'&&!!activeVoice;
 }
@@ -183,12 +191,12 @@ function insert(){
  const before=message.value;
  message.value=before+(before&&!before.endsWith('\n')?'\n':'')+text;
  updateMessage();showNote(false);message.focus();message.selectionStart=message.selectionEnd=message.value.length;message.scrollTop=message.scrollHeight;
- notify('Added to the message. Your sticky note is unchanged.');
+ notify(say('Added to the message. Your sticky note is unchanged.'));
 }
 function recordingMarkup(state){
  if(!state)return '';
- if(state.phase==='error')return `<div class="fail"><span>${esc(state.message)}</span>${btn('retry','Retry','','Retry')}${btn('discard','Discard pending audio','','Discard')}</div>`;
- return `<div class="monitor"><i></i><span></span><div class="level"><b></b></div><time></time></div>
+ if(state.phase==='error')return `<div class="fail"><span>${esc(state.message)}</span>${btn('retry',say('Retry'),'',say('Retry'))}${btn('discard',say('Discard pending audio'),'',say('Discard'))}</div>`;
+ return say`<div class="monitor"><i></i><span></span><div class="level"><b></b></div><time></time></div>
  <div class="liveWords" dir="auto" role="status" aria-label="Live transcript, subject to revision" aria-atomic="true" hidden></div>`
 }
 function voiceDisplay(s,refresh=false){
@@ -203,10 +211,10 @@ function voiceDisplay(s,refresh=false){
      const el=$('#'+target+'Mic'),mine=target==='note'?inNote:here;
      el.classList.toggle('live',mine);
      el.disabled=!!s&&(!mine||!['recording','starting'].includes(s.phase));
-     el.innerHTML=mine?icon('stop')+({starting:'Cancel',recording:'Stop',stopping:'Stopping…',transcribing:'Transcribing…',error:'Paused'})[s.phase]:icon('mic')+(target==='note'?(noteKey==='personalNote'?'Dictate to draft':'Dictate a thought'):'Dictate');
+     el.innerHTML=mine?icon('stop')+({starting:say('Cancel'),recording:say('Stop'),stopping:say('Stopping…'),transcribing:say('Transcribing…'),error:say('Paused')})[s.phase]:icon('mic')+(target==='note'?(noteKey==='personalNote'?say('Dictate to draft'):say('Dictate a thought')):say('Dictate'));
    }
    $('#lang').disabled=!!s;$('#talking').hidden=!s;
-   $('#talking').innerHTML=s?icon('wave')+(s.phase==='error'?'Retry':noteNames[s.target]||'Message'):'';
+   $('#talking').innerHTML=s?icon('wave')+(s.phase==='error'?say('Retry'):noteNames[s.target]||say('Message')):'';
    resizeInput();noteStats()
  }
  if(!ui||s.phase==='error')return;
@@ -217,8 +225,8 @@ function voiceDisplay(s,refresh=false){
    words.scrollTop=words.scrollHeight;
  }
  if(redraw||s.queued!==old.queued||s.loading!==old.loading||!!s.preview!==!!old.preview){
-   const recording=s.queued?'Finishing phrase':s.preview?'Live transcript':s.loading?'Listening · loading model':'Listening';
-   ui.querySelector('.monitor span').textContent=({starting:'Microphone permission',recording,stopping:'Stopping',transcribing:'Finishing transcript'})[s.phase];
+   const recording=s.queued?say('Finishing phrase'):s.preview?say('Live transcript'):s.loading?say('Listening · loading model'):say('Listening');
+   ui.querySelector('.monitor span').textContent=({starting:say('Microphone permission'),recording,stopping:say('Stopping'),transcribing:say('Finishing transcript')})[s.phase];
  }
  if(redraw||s.seconds!==old.seconds)ui.querySelector('time').textContent=Math.floor(s.seconds/60)+':'+String(s.seconds%60).padStart(2,'0');
  ui.querySelector('.level b').style.transform='scaleX('+s.volume+')';
@@ -240,16 +248,16 @@ function addPhrase(target,words){
 }
 function dialog(title,body){
  modal.className='';
- modal.innerHTML=`<div class="bar"><h2 id="modalTitle">${title}</h2>${btn('dismiss','Close','close')}</div>${body}`;
+ modal.innerHTML=`<div class="bar"><h2 id="modalTitle">${title}</h2>${btn('dismiss',say('Close'),'close')}</div>${body}`;
  if(!modal.open)modal.showModal();
  manor.paint()
 }
 function scenePicker(list,selected,cb){
  chooseScene=i=>{write('sky',String(i));cb(i)};
- dialog('Sky over the hall',list.map((n,i)=>btn('scene:'+i,n,i===selected?'check':['progress','sun','sun','moon','moon'][i],n,'rowBtn')).join(''));
+ dialog(say('Sky over the hall'),list.map((n,i)=>btn('scene:'+i,n,i===selected?'check':['progress','sun','sun','moon','moon'][i],n,'rowBtn')).join(''));
 }
 function search(){
- dialog('Search conversations',`<input type="search" id="query" autocomplete="off" placeholder="Search titles and messages" aria-label="Search titles and messages"><div id="results"></div>`);
+ dialog(say('Search conversations'),say`<input type="search" id="query" autocomplete="off" placeholder="Search titles and messages" aria-label="Search titles and messages"><div id="results"></div>`);
  $('#query').focus();
  const match=()=>{
    const q=$('#query').value.toLowerCase().trim();
@@ -259,7 +267,7 @@ function search(){
      if(!hit&&!t.title.toLowerCase().includes(q))continue;
      output+=btn('result:'+t.id+':'+(hit?.id||''),t.title,'message',`<span>${esc(t.title)}${hit?`<small>${esc(hit.text.slice(0,105))}</small>`:''}</span>`,'rowBtn')
    }
-   $('#results').innerHTML=output||'<p>No conversations found</p>'
+   $('#results').innerHTML=output||say`<p>No conversations found</p>`
  };
  $('#query').oninput=match;match()
 }
@@ -287,8 +295,8 @@ function action(command){
  case 'unquote':hub.quote=null;return drawRouting();
  case 'stopJob':
    if(hub.jobs.find(j=>j.id===what)?.discussion)
-     return dialog('Stop this discussion?',`<p>Stop the remaining turns in this round and all later rounds. Replies already posted stay here.</p><div class="bottomButtons">${btn('dismiss','Cancel','','Cancel')}${btn('confirmStop:'+what,'Stop discussion','','Stop discussion','danger')}</div>`);
-   return dialog('Stop this Asterhall run?',`<p>Solo edits already saved will remain. Stopping an agent during parallel work holds team changes for review.</p><div class="bottomButtons">${btn('dismiss','Cancel','','Cancel')}${btn('confirmStop:'+what,'Stop run','','Stop run','danger')}</div>`);
+     return dialog(say('Stop this discussion?'),say`<p>Stop the remaining turns in this round and all later rounds. Replies already posted stay here.</p><div class="bottomButtons">${btn('dismiss',say('Cancel'),'',say('Cancel'))}${btn('confirmStop:'+what,say('Stop discussion'),'',say('Stop discussion'),'danger')}</div>`);
+   return dialog(say('Stop this Asterhall run?'),say`<p>Solo edits already saved will remain. Stopping an agent during parallel work holds team changes for review.</p><div class="bottomButtons">${btn('dismiss',say('Cancel'),'',say('Cancel'))}${btn('confirmStop:'+what,say('Stop run'),'',say('Stop run'),'danger')}</div>`);
  case 'confirmStop':modal.close();return api('stop',{id:what}).catch(err=>notify(err.message));
  case 'home':return chooseView('home');
  case 'chat':return chooseView(current.id);
@@ -322,19 +330,20 @@ function action(command){
  case 'threadGuide':return conversationForm(current.project,current.member,current,true);
  case 'moveChat':return conversationForm(current.project,current.member,current);
  case 'search':closeNav();return search();
- case 'about':return dialog('Local workspace',`<p>Asterhall uses independent workspace folders and any existing project folders you explicitly link. ${hub.stats.files} files · ${hub.stats.reviews} reviews · ${hub.stats.tasks} assignments. Message history is stored on this PC. Both notes are saved in this browser. Use Sticky note for messages and Draft note for personal thoughts.</p><p>The hall, the brief, decisions, tasks and handoffs are stored on this PC and shared by every session in a project.</p><p>Dictation runs locally with Whisper small. The live words can change as you speak. Pause or stop to add the finished text to your note or message. Audio stays in memory. The first recording can take a few seconds to process.</p><div class="keyRows"><p>Toggle notes <kbd>Alt N</kbd></p><p>Open draft note <kbd>Alt Shift N</kbd></p><p>Search <kbd>Ctrl K</kbd></p><p>New line in a message <kbd>Shift Enter</kbd></p><p>Save or review a message <kbd>Enter</kbd></p></div>`);
+ case 'about':dialog(say('Local workspace'),say`<label class="languageChoice"><span>Language · 语言<small>Interface text and notifications. Messages and agent instructions stay as written.</small></span><select id="language">${[['auto',say('Automatic (Windows)')],['en','English'],['zh','中文']].map(([id,name])=>`<option value="${id}" ${id===document.documentElement.dataset.language?'selected':''}>${name}</option>`).join('')}</select></label><p>Asterhall uses independent workspace folders and any existing project folders you explicitly link. ${hub.stats.files} files · ${hub.stats.reviews} reviews · ${hub.stats.tasks} assignments. Message history is stored on this PC. Both notes are saved in this browser. Use Sticky note for messages and Draft note for personal thoughts.</p><p>The hall, the brief, decisions, tasks and handoffs are stored on this PC and shared by every session in a project.</p><p>Dictation runs locally with Whisper small. The live words can change as you speak. Pause or stop to add the finished text to your note or message. Audio stays in memory. The first recording can take a few seconds to process.</p><div class="keyRows"><p>Toggle notes <kbd>Alt N</kbd></p><p>Open draft note <kbd>Alt Shift N</kbd></p><p>Search <kbd>Ctrl K</kbd></p><p>New line in a message <kbd>Shift Enter</kbd></p><p>Save or review a message <kbd>Enter</kbd></p></div>`);
+  $('#language').onchange=changeLanguage;return;
  case 'note':return showNote(filePreview.active||!noteOpen);
  case 'pickNote':return showNote(true,true,what);
  case 'paste':return showNote(true,true,'note');
  case 'closeNote':return showNote(false);
  case 'wide':{
    const wide=layout.classList.toggle('wide');
-   const b=$('[data-action=wide]');b.innerHTML=icon(wide?'restore':'expand');b.title=wide?'Restore width':'Expand note';b.setAttribute('aria-label',b.title);return;
+   const b=$('[data-action=wide]');b.innerHTML=icon(wide?'restore':'expand');b.title=wide?say('Restore width'):say('Expand note');b.setAttribute('aria-label',b.title);return;
  }
  case 'copy':{
    const msg=selectedText(noteEditors[noteKey]);
-   if(navigator.clipboard)navigator.clipboard.writeText(msg).then(()=>notify('Copied to clipboard.'),()=>notify('Select the text and press Ctrl+C to copy.'));
-   else notify('Select the text and press Ctrl+C to copy.');return;
+   if(navigator.clipboard)navigator.clipboard.writeText(msg).then(()=>notify(say('Copied to clipboard.')),()=>notify(say('Select the text and press Ctrl+C to copy.')));
+   else notify(say('Select the text and press Ctrl+C to copy.'));return;
  }
  case 'export':{
    const a=document.createElement('a'),url=URL.createObjectURL(new Blob([noteEditors[noteKey].value],{type:'text/plain;charset=utf-8'}));
@@ -342,8 +351,8 @@ function action(command){
  }
  case 'clear':{
    const label=noteNames[noteKey].toLowerCase();
-   const detail=noteKey==='personalNote'?'Your sticky note and messages will stay unchanged.':'Your personal draft and messages will stay unchanged.';
-   return dialog(`Clear the ${label}?`,`<p>${detail}</p><div class="bottomButtons">${btn('dismiss','Cancel','','Cancel')}${btn('clearConfirmed:'+noteKey,'Clear '+label,'','Clear note','danger')}</div>`);
+   const detail=noteKey==='personalNote'?say('Your sticky note and messages will stay unchanged.'):say('Your personal draft and messages will stay unchanged.');
+   return dialog(say`Clear the ${label}?`,`<p>${detail}</p><div class="bottomButtons">${btn('dismiss',say('Cancel'),'',say('Cancel'))}${btn('clearConfirmed:'+noteKey,say`Clear ${label}`,'',say('Clear note'),'danger')}</div>`);
  }
  case 'clearConfirmed':{
    modal.close();
@@ -356,9 +365,9 @@ function action(command){
  case 'chatMic':return voice.start('chat:'+current.id,$('#lang').value);
  case 'retry':return voice.retry();
  case 'recording':if(!activeVoice)return;if(Object.hasOwn(noteEditors,activeVoice.target))showNote(true,true,activeVoice.target);else{showNote(false);chooseView(activeVoice.target.slice(5))}return;
- case 'discard':return dialog('Discard unsent audio?',`<p>Words already transcribed will stay in the draft.</p><div class="bottomButtons">${btn('dismiss','Cancel','','Cancel')}${btn('drop','Discard recording','','Discard audio','danger')}</div>`);
+ case 'discard':return dialog(say('Discard unsent audio?'),say`<p>Words already transcribed will stay in the draft.</p><div class="bottomButtons">${btn('dismiss',say('Cancel'),'',say('Cancel'))}${btn('drop',say('Discard recording'),'',say('Discard audio'),'danger')}</div>`);
  case 'drop':modal.close();voice.discard();return;
- case 'mention':return dialog('Insert a name',team.map((p,i)=>btn('name:'+i,p.name,'',avatar(i)+esc(p.name),'rowBtn')).join(''));
+ case 'mention':return dialog(say('Insert a name'),team.map((p,i)=>btn('name:'+i,p.name,'',avatar(i)+esc(p.name),'rowBtn')).join(''));
  case 'name':modal.close();if(current.connected&&current.member==null&&teamFor(current).includes(i)&&!hub.selected.includes(i)){updateSelection([...hub.selected,i]);drawRouting()}message.setRangeText('@'+team[i].name+' ',message.selectionStart,message.selectionEnd,'end');updateMessage();message.focus();return;
  case 'quote':return reveal(what);
  case 'send':return send();
@@ -385,7 +394,7 @@ window.addEventListener('storage',e=>{
    editor.value=e.newValue;
    if(key===noteKey){
      if(modal.querySelector('[data-action^="clearConfirmed:"]'))modal.close();
-     noteStats();notify(noteNames[key]+' updated from another tab.');
+     noteStats();notify(say`${noteNames[key]} updated from another tab.`);
    }
  }
 });

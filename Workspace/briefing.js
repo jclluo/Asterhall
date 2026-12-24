@@ -1,19 +1,19 @@
 'use strict';
 // The briefing: who, how, which session, and exactly what Asterhall sends to each agent.
-const partNames={brief:'Project brief',decisions:'Decisions',tasks:'Open tasks',handoffs:'Handoffs',facts:'Facts',recent:'Recent messages',recall:'Related messages'};
+const partNames={brief:say('Project brief'),decisions:say('Decisions'),tasks:say('Open tasks'),handoffs:say('Handoffs'),facts:say('Facts'),recent:say('Recent messages'),recall:say('Related messages')};
 const sectionTones={brief:'#f6dca6',focus:'#f6dca6',mail:'#f29a8e',decisions:'#b9a7ec',tasks:'#7cc4b5',handoffs:'#8fb8e8',facts:'#d8a0c4',recent:'#9da3c9',recall:'#7f86ad'};
-const depthNames={none:'Message only',lean:'Lean',standard:'Standard',deep:'Deep'};
-const depthNotes={none:'Nothing but your message, the quote and this conversation’s instructions. The archive and reply rounds stay off.',
- lean:'Up to 2,500 tokens. Enough for a small, clear task.',standard:'Up to 8,000 tokens. The usual choice.',deep:'Up to 24,000 tokens. For broad work across many records.'};
+const depthNames={none:say('Message only'),lean:say('Lean'),standard:say('Standard'),deep:say('Deep')};
+const depthNotes={none:say('Nothing but your message, the quote and this conversation’s instructions. The archive and reply rounds stay off.'),
+ lean:say('Up to 2,500 tokens. Enough for a small, clear task.'),standard:say('Up to 8,000 tokens. The usual choice.'),deep:say('Up to 24,000 tokens. For broad work across many records.')};
 const kilo=n=>n<1000?String(n):(n/1000).toFixed(n<9950?1:0)+'k';
 // The count covers one part of a turn. The rest belongs to the provider's own CLI.
-const sendNote='These counts cover only what Asterhall sends. Each agent also loads its own instructions and tools, and reads its whole session again at every step, so a turn uses more.';
+const sendNote=say('These counts cover only what Asterhall sends. Each agent also loads its own instructions and tools, and reads its whole session again at every step, so a turn uses more.');
 let briefingSerial=0;
 // First line of the request, cut at a word.
-const headline=text=>{const line=text.split('\n')[0].trim()||'New conversation';return line.length<=54?line:(line.slice(0,54).replace(/\s+\S*$/,'')||line.slice(0,54)).replace(/[,;:，、；：\s]+$/,'')+'…'};
+const headline=text=>{const line=text.split('\n')[0].trim()||say('New conversation');return line.length<=54?line:(line.slice(0,54).replace(/\s+\S*$/,'')||line.slice(0,54)).replace(/[,;:，、；：\s]+$/,'')+'…'};
 
 function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=null,note='',quote=null,files=[],done}){
- if(!hub.ready||hub.posting)return notify('Wait for Asterhall to reconnect or finish saving.');
+ if(!hub.ready||hub.posting)return notify(say('Wait for Asterhall to reconnect or finish saving.'));
  const serial=++briefingSerial;
  let t=thread,made=null;
  const p=projectById(t?t.project:project),key=t?t.project:project||'Workbench',crew=(p?.team||team.map((_,i)=>i)).filter(i=>t?.member==null||t.member===i);
@@ -25,12 +25,12 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
   rounds:[1,2,3,4,5].includes(saved.rounds)?saved.rounds:1,exchanges:[0,1,2,3,4].includes(saved.exchanges)?saved.exchanges:1,onCall:new Set(),room:t?t.id:'',views:{}};
  const method=()=>plan.mode==='plan'?'plan':plan.agents.length<2?'solo':plan.relay?'relay':'parallel';
  const archive=()=>plan.depth!=='none';
- dialog(task?'Start '+task.ref:'Brief the team',`<form id="briefing"><div class="briefingMain">
+ dialog(task?say`Start ${task.ref}`:say('Brief the team'),say`<form id="briefing"><div class="briefingMain">
    ${note?`<p class="warnNote">${esc(note)}</p>`:''}
    <label class="field"><span>Message</span><textarea id="briefText" rows="4" maxlength="32000" placeholder="What should they do, and what counts as finished?">${esc(text)}</textarea></label>
-   ${files.length?attachmentReview(files):''}${quote?`<p class="quiet">Quoting ${esc(nameOf(quote))}: ${esc(quote.text.slice(0,120))}</p>`:''}
-   <div class="field"><span>Conversation</span>${t?`<b class="fixed">${esc(t.title)}</b>`:`<select id="briefRoom"><option value="">New conversation</option>${rooms.map(r=>`<option value="${esc(r.id)}">${esc(r.title)}</option>`).join('')}</select>`}<small title="${esc(p?.folder||"")}">${esc(p?.title||"No project")} · ${esc(p?.folder||"Projects\\Workbench")}</small></div>
-   ${t?.member==null?`<div class="field"><span>Who</span><div class="crewPick" role="group" aria-label="Who">${crew.map(i=>`<button type="button" data-who="${i}" ${ready(i)?'':'disabled'} style="--t:${team[i].tint}">${avatar(i)}<span>${esc(team[i].name)}</span></button>`).join('')}</div></div>`:''}
+   ${files.length?attachmentReview(files):''}${quote?say`<p class="quiet">Quoting ${esc(nameOf(quote))}: ${esc(quote.text.slice(0,120))}</p>`:''}
+   <div class="field"><span>Conversation</span>${t?`<b class="fixed">${esc(t.title)}</b>`:say`<select id="briefRoom"><option value="">New conversation</option>${rooms.map(r=>`<option value="${esc(r.id)}">${esc(r.title)}</option>`).join('')}</select>`}<small title="${esc(p?.folder||"")}">${esc(p?.title||say("No project"))} · ${esc(p?.folder||"Projects\\Workbench")}</small></div>
+   ${t?.member==null?say`<div class="field"><span>Who</span><div class="crewPick" role="group" aria-label="Who">${crew.map(i=>`<button type="button" data-who="${i}" ${ready(i)?'':'disabled'} style="--t:${team[i].tint}">${avatar(i)}<span>${esc(team[i].name)}</span></button>`).join('')}</div></div>`:''}
    <div class="field"><span>How</span><div class="methods" role="group" aria-label="How" id="briefMethods"></div></div>
    <div id="briefCrew"></div><div id="briefOptions"></div></div>
   <aside class="briefingContext" aria-label="What Asterhall sends"><h3>What Asterhall sends</h3>
@@ -38,7 +38,7 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
    <div class="partPick" id="briefParts">${Object.entries(partNames).map(([k,v])=>`<label><input type="checkbox" value="${k}" ${plan.parts.has(k)?'checked':''}><i style="--c:${sectionTones[k]}"></i>${v}</label>`).join('')}</div>
    <p class="quiet sendNote">${sendNote}</p>
    <div id="briefPreview" aria-live="polite"></div></aside>
-  <footer><small id="briefCost"></small><div role="alert" class="issue"></div>${btn('dismiss','Cancel','','Cancel')}<button class="primary" id="briefSend"></button></footer></form>`);
+  <footer><small id="briefCost"></small><div role="alert" class="issue"></div>${btn('dismiss',say('Cancel'),'',say('Cancel'))}<button class="primary" id="briefSend"></button></footer></form>`);
  modal.classList.add('wideDialog');
  const form=$('#briefing'),field=$('#briefText'),issue=form.querySelector('footer .issue'),room=$('#briefRoom');
  let timer,asked=0;
@@ -47,37 +47,37 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
  function crewRow(i,n){
   const s=setting(i),relay=method()==='relay',group=method()==='parallel',step=plan.steps[i]||='work';
   const habit=policies[habitOf(i,t?.id||plan.room)][0];
-  return `<div class="crewRow" data-row="${i}">${relay?`<div class="order"><b>${n+1}</b><button type="button" data-up="${i}" ${n?'':'disabled'} aria-label="Move ${esc(team[i].name)} earlier">${icon('down')}</button><button type="button" data-down="${i}" ${n<plan.agents.length-1?'':'disabled'} aria-label="Move ${esc(team[i].name)} later">${icon('down')}</button></div>`:''}
-   ${avatar(i)}<div class="crewWho"><b>${esc(team[i].name)}</b><small>${esc((s?.model||'Provider default')+(s?.effort?' · '+s.effort:''))}</small></div>
-   ${relay?`<select data-step="${i}" aria-label="Step type for ${esc(team[i].name)}"><option value="work" ${step==='work'?'selected':''}>Edits files</option><option value="plan" ${step==='plan'?'selected':''}>Checks only</option></select>`:''}
-   ${group?'<span class="sessionFixed">New session in its own copy</span>':`<select data-session="${i}" aria-label="Session for ${esc(team[i].name)}"><option value="">Default · ${habit}</option>${Object.entries(policies).map(([k,[label]])=>`<option value="${k}" ${plan.policy[i]===k?'selected':''}>${label}</option>`).join('')}</select>`}
-   ${relay||group?`<input data-focus="${i}" maxlength="500" autocomplete="off" value="${esc(plan.briefs[i]||'')}" placeholder="${relay?'This step':'Focus'} · ${esc(team[i].role)}" aria-label="Focus for ${esc(team[i].name)}">`:''}
+  return `<div class="crewRow" data-row="${i}">${relay?say`<div class="order"><b>${n+1}</b><button type="button" data-up="${i}" ${n?'':'disabled'} aria-label="Move ${esc(team[i].name)} earlier">${icon('down')}</button><button type="button" data-down="${i}" ${n<plan.agents.length-1?'':'disabled'} aria-label="Move ${esc(team[i].name)} later">${icon('down')}</button></div>`:''}
+   ${avatar(i)}<div class="crewWho"><b>${esc(team[i].name)}</b><small>${esc((s?.model||say('Provider default'))+(s?.effort?' · '+effortName(s.effort):''))}</small></div>
+   ${relay?say`<select data-step="${i}" aria-label="Step type for ${esc(team[i].name)}"><option value="work" ${step==='work'?'selected':''}>Edits files</option><option value="plan" ${step==='plan'?'selected':''}>Checks only</option></select>`:''}
+   ${group?say`<span class="sessionFixed">New session in its own copy</span>`:say`<select data-session="${i}" aria-label="Session for ${esc(team[i].name)}"><option value="">Default · ${habit}</option>${Object.entries(policies).map(([k,[label]])=>`<option value="${k}" ${plan.policy[i]===k?'selected':''}>${label}</option>`).join('')}</select>`}
+   ${relay||group?say`<input data-focus="${i}" maxlength="500" autocomplete="off" value="${esc(plan.briefs[i]||'')}" placeholder="${relay?say('This step'):say('Focus')} · ${esc(team[i].role)}" aria-label="Focus for ${esc(team[i].name)}">`:''}
    <small class="why"></small></div>`
  }
  function draw(){
   if(!live())return;
   const m=method(),many=plan.agents.length>1;
   form.querySelectorAll('[data-who]').forEach(b=>b.setAttribute('aria-pressed',String(plan.agents.includes(+b.dataset.who))));
-  const choices=many?[['plan',plan.agents.length+' plans','Read-only. They answer apart, then compare.'],['parallel','Parallel work','Separate copies, merged when nothing overlaps.'],['relay','Relay','One after another in the same folder.']]
-   :[['plan','Plan','Read-only. Nothing in the folder changes.'],['solo','Work','May change files in the project folder.']];
+  const choices=many?[['plan',say`${plan.agents.length} plans`,say('Read-only. They answer apart, then compare.')],['parallel',say('Parallel work'),say('Separate copies, merged when nothing overlaps.')],['relay',say('Relay'),say('One after another in the same folder.')]]
+   :[['plan',say('Plan'),say('Read-only. Nothing in the folder changes.')],['solo',say('Work'),say('May change files in the project folder.')]];
   $('#briefMethods').innerHTML=choices.map(([k,label,help])=>`<button type="button" data-method="${k}" aria-pressed="${m===k}"><b>${label}</b><small>${help}</small></button>`).join('');
   $('#briefCrew').innerHTML=plan.agents.map(crewRow).join('');
   const others=crew.filter(i=>!plan.agents.includes(i)&&ready(i)),call=archive()&&plan.exchanges&&['plan','solo'].includes(m)&&t?.member==null&&others.length;
   const allReady=(p?.team||team.map((_,i)=>i)).filter(i=>!plan.agents.includes(i)&&ready(i));
-  $('#briefOptions').innerHTML=`${m==='plan'?`<label class="optionRow"><span>Discussion rounds<small>${plan.rounds===1?'One independent answer each.':'Later rounds share the earlier answers by name.'}</small></span><select id="planRounds">${[1,2,3,4,5].map(n=>`<option ${n===plan.rounds?'selected':''}>${n}</option>`).join('')}</select></label>`:''}
-   ${archive()?`<label class="optionRow"><span>Reply rounds<small>${plan.exchanges?'Agents may wake each other to answer open questions.':'Questions wait in the post room for the next turn.'}</small></span><select id="replyRounds">${[0,1,2,3,4].map(n=>`<option value="${n}" ${n===plan.exchanges?'selected':''}>${n||'Off'}</option>`).join('')}</select></label>`:''}
-   ${call?`<div class="optionRow"><span>On call<small>They only take a turn if someone asks them. Read-only.</small></span><div class="callPick">${others.map(i=>`<button type="button" data-call="${i}" aria-pressed="${plan.onCall.has(i)}">${avatar(i)}${esc(team[i].name)}</button>`).join('')}</div></div>`:''}
-   ${plan.agents.length===1&&plan.rounds*(m==='plan')<2&&allReady.length&&!plan.onCall.size?`<label class="optionRow"><span>Independent review<small>One read-only review in a separate chat afterwards.</small></span><select id="peerTarget"><option value="">None</option>${allReady.map(i=>`<option value="${i}" ${plan.reviewer===i?'selected':''}>${esc(team[i].name)}</option>`).join('')}</select></label>`:''}
-   ${m==='solo'?`<label class="optionRow"><span>Prepare a commit<small>Local commit only. You approve any push on this PC.</small></span><input type="checkbox" id="preparePush" ${plan.push?'checked':''}></label>`:''}
-   ${!archive()?`<label class="optionRow"><span>Recent messages<small>Include up to 14 from this conversation.</small></span><input type="checkbox" id="withHistory" ${plan.history?'checked':''}></label>`:''}`;
+  $('#briefOptions').innerHTML=`${m==='plan'?say`<label class="optionRow"><span>Discussion rounds<small>${plan.rounds===1?say('One independent answer each.'):say('Later rounds share the earlier answers by name.')}</small></span><select id="planRounds">${[1,2,3,4,5].map(n=>`<option ${n===plan.rounds?'selected':''}>${n}</option>`).join('')}</select></label>`:''}
+   ${archive()?say`<label class="optionRow"><span>Reply rounds<small>${plan.exchanges?say('Agents may wake each other to answer open questions.'):say('Questions wait in the post room for the next turn.')}</small></span><select id="replyRounds">${[0,1,2,3,4].map(n=>`<option value="${n}" ${n===plan.exchanges?'selected':''}>${n||say('Off')}</option>`).join('')}</select></label>`:''}
+   ${call?say`<div class="optionRow"><span>On call<small>They only take a turn if someone asks them. Read-only.</small></span><div class="callPick">${others.map(i=>`<button type="button" data-call="${i}" aria-pressed="${plan.onCall.has(i)}">${avatar(i)}${esc(team[i].name)}</button>`).join('')}</div></div>`:''}
+   ${plan.agents.length===1&&plan.rounds*(m==='plan')<2&&allReady.length&&!plan.onCall.size?say`<label class="optionRow"><span>Independent review<small>One read-only review in a separate chat afterwards.</small></span><select id="peerTarget"><option value="">None</option>${allReady.map(i=>`<option value="${i}" ${plan.reviewer===i?'selected':''}>${esc(team[i].name)}</option>`).join('')}</select></label>`:''}
+   ${m==='solo'?say`<label class="optionRow"><span>Prepare a commit<small>Local commit only. You approve any push on this PC.</small></span><input type="checkbox" id="preparePush" ${plan.push?'checked':''}></label>`:''}
+   ${!archive()?say`<label class="optionRow"><span>Recent messages<small>Include up to 14 from this conversation.</small></span><input type="checkbox" id="withHistory" ${plan.history?'checked':''}></label>`:''}`;
   form.querySelectorAll('[data-depth]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.depth===plan.depth)));
   $('#depthNote').textContent=depthNotes[plan.depth];$('#briefParts').hidden=!archive();
   cost();reasons();ask()
  }
  function cost(){
   const n=plan.agents.length,m=method(),base=m==='plan'?n*plan.rounds:m==='parallel'?n*2:n,extra=archive()?plan.exchanges*(n+(['plan','solo'].includes(m)?plan.onCall.size:0)):0;
-  $('#briefCost').textContent=n?`${base} ${base===1?'turn':'turns'}${extra?`, up to ${extra} more for replies`:''}. Uses your provider quota.`:'Choose at least one agent.';
-  const send=$('#briefSend');send.textContent=m==='plan'?(n>1?'Ask '+n+' agents':n?'Ask '+team[plan.agents[0]].name:'Ask'):m==='relay'?'Start relay':m==='parallel'?'Start parallel work':n?'Start '+team[plan.agents[0]].name:'Start';
+  $('#briefCost').textContent=n?say`${base} ${base===1?'turn':'turns'}${extra?say`, up to ${extra} more for replies`:''}. Uses your provider quota.`:say('Choose at least one agent.');
+  const send=$('#briefSend');send.textContent=m==='plan'?(n>1?say`Ask ${n} agents`:n?say`Ask ${team[plan.agents[0]].name}`:say('Ask')):m==='relay'?say('Start relay'):m==='parallel'?say('Start parallel work'):n?say`Start ${team[plan.agents[0]].name}`:say('Start');
   send.disabled=!n||hub.posting||m==='relay'&&n>6||!field.value.trim()&&!files.length
  }
  // Session reasons come from the same code that will run the turn.
@@ -86,8 +86,8 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
    const v=plan.views[row.dataset.row],s=v?.session,el=row.querySelector('.why');
    if(method()==='parallel'){el.textContent='';continue}
    if(!s){el.textContent='';continue}
-   const full=s.used&&s.size?` · ${Math.round(s.used/s.size*100)}% full`:'';
-   el.textContent=s.resume?`Continues its session · turn ${s.turns+1}${full}`:`New session · ${s.why||'Chosen for this message'}`;
+   const full=s.used&&s.size?say` · ${Math.round(s.used/s.size*100)}% full`:'';
+   el.textContent=s.resume?say`Continues its session · turn ${s.turns+1}${full}`:say`New session · ${say(s.why||'Chosen for this message')}`;
    el.classList.toggle('resumes',!!s.resume)
   }
  }
@@ -116,9 +116,9 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
     if(!live()||n!==asked)return;
     plan.views=Object.fromEntries(rows.map(r=>[r.agent,r]));
     const open=new Set([...box.querySelectorAll('details[open]')].map(x=>x.dataset.id)),top=Math.max(1,...rows.map(r=>r.tokens));
-    box.innerHTML=rows.map(r=>`<div class="readRow"><div>${avatar(r.agent)}<b>${esc(team[r.agent].name)}</b><span>about ${kilo(r.tokens)} tokens</span></div>
-     <div class="readBar" style="--w:${Math.max(.08,r.tokens/top)}">${r.sections.map(s=>`<i style="flex:${s.tokens};--c:${sectionTones[s.key]||'#9da3c9'}" title="${esc(s.title)} · ${kilo(s.tokens)}"></i>`).join('')}<i class="rest" style="flex:${r.base+r.message+r.quote}" title="Message and instructions · ${kilo(r.base+r.message+r.quote)}"></i></div>
-     ${r.sections.map(s=>`<details data-id="${r.agent}.${s.key}" ${open.has(r.agent+'.'+s.key)?'open':''}><summary><i style="--c:${sectionTones[s.key]||'#9da3c9'}"></i>${esc(s.title)}<small>${s.count>1?s.count+' · ':''}${kilo(s.tokens)}${s.dropped?' · '+s.dropped+' left out':''}</small></summary><pre>${esc(s.text)}</pre></details>`).join('')||`<small class="quiet">${r.session?.resume?'Nothing new since its last turn.':'Only your message and the working instructions.'}</small>`}${r.session?.resume&&r.session.used?`<small class="quiet">Its session already holds ${kilo(r.session.used)} tokens.</small>`:''}</div>`).join('');
+    box.innerHTML=rows.map(r=>say`<div class="readRow"><div>${avatar(r.agent)}<b>${esc(team[r.agent].name)}</b><span>about ${kilo(r.tokens)} tokens</span></div>
+     <div class="readBar" style="--w:${Math.max(.08,r.tokens/top)}">${r.sections.map(s=>`<i style="flex:${s.tokens};--c:${sectionTones[s.key]||'#9da3c9'}" title="${esc(say(s.title))} · ${kilo(s.tokens)}"></i>`).join('')}<i class="rest" style="flex:${r.base+r.message+r.quote}" title="Message and instructions · ${kilo(r.base+r.message+r.quote)}"></i></div>
+     ${r.sections.map(s=>`<details data-id="${r.agent}.${s.key}" ${open.has(r.agent+'.'+s.key)?'open':''}><summary><i style="--c:${sectionTones[s.key]||'#9da3c9'}"></i>${esc(say(s.title))}<small>${s.count>1?s.count+' · ':''}${kilo(s.tokens)}${s.dropped?say` · ${s.dropped} left out`:''}</small></summary><pre>${esc(s.text)}</pre></details>`).join('')||`<small class="quiet">${r.session?.resume?say('Nothing new since its last turn.'):say('Only your message and the working instructions.')}</small>`}${r.session?.resume&&r.session.used?say`<small class="quiet">Its session already holds ${kilo(r.session.used)} tokens.</small>`:''}</div>`).join('');
     reasons()
    }catch(err){if(live()&&n===asked)box.innerHTML=`<p class="quiet">${esc(err.message)}</p>`}
   },240)
@@ -156,7 +156,7 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
    if(!t){
     // Create the conversation once, even if sending has to be retried.
     const id=plan.room||made||(made=(await api('new',{title:(task?task.ref+' ':'')+headline(body.text),member:null,project:key})).id);
-    await refreshCatalog();t=find(id);if(!t)throw Error('The conversation was created. Open it from the sidebar.')
+    await refreshCatalog();t=find(id);if(!t)throw Error(say('The conversation was created. Open it from the sidebar.'))
    }
    const full={...body,thread:t.id,project:t.project,guideRev:t.guideRev},signature=JSON.stringify([full,plan.history,files.map(f=>f.key)]);
    if(hub.request?.signature!==signature)hub.request={signature,id:crypto.randomUUID()};
@@ -167,9 +167,9 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
    done?.();
    if(isHome||current!==t)chooseView(t.id);
    if(hub.polling)await hub.polling.catch(()=>{});
-   await refreshHub().catch(()=>notify('Saved. Reconnecting to the workspace…'));
+   await refreshHub().catch(()=>notify(say('Saved. Reconnecting to the workspace…')));
    if(current===t){drawRouting();$('#feed').scrollTop=$('#feed').scrollHeight}
-  }catch(err){if(live())issue.textContent=err.message||'Could not send. Your text is intact.';else notify(err.message||'Could not send. Your text is intact.')}
+  }catch(err){if(live())issue.textContent=err.message||say('Could not send. Your text is intact.');else notify(err.message||say('Could not send. Your text is intact.'))}
   finally{hub.posting=false;drawAttachments();if(live())cost()}
  };
  draw();

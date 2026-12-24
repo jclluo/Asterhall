@@ -94,13 +94,13 @@ function createDictation({onState,onWords,notify}){
     }catch(err){
       if(s!==current)return;
       s.phase='error';s.volume=0;release(s);flush(s);
-      s.error=err.message==='model'?'Whisper small is unavailable on this PC.':'Local transcription failed. Unsent audio is still in this tab.';
+      s.error=err.message==='model'?say('Whisper small is unavailable on this PC.'):say('Local transcription failed. Unsent audio is still in this tab.');
       publish(s);
     }finally{s.sending=false}
     if(s===current&&s.phase==='transcribing'&&!s.queue.length){
       end(s);
-      const done=s.target==='personalNote'?'Transcript added to your draft note.':'Transcript added. Review before sending.';
-      notify(s.any?done:'No speech detected. Try speaking closer to the mic.');
+      const done=s.target==='personalNote'?say('Transcript added to your draft note.'):say('Transcript added. Review before sending.');
+      notify(s.any?done:say('No speech detected. Try speaking closer to the mic.'));
     }
   }
   function input(s,buf){
@@ -118,7 +118,7 @@ function createDictation({onState,onWords,notify}){
     if(!s.hasVoice&&s.length>16000){s.parts=s.parts.slice(-5);s.length=s.parts.reduce((n,p)=>n+p.length,0)}
     publish(s);
     if(s.phase==='recording'&&(s.samples>=16000*600||s.queue.length>=5)){
-      notify('Recording stopped. Finishing this thought.');stop();
+      notify(say('Recording stopped. Finishing this thought.'));stop();
     }
   }
   function finishCapture(s){
@@ -135,9 +135,9 @@ function createDictation({onState,onWords,notify}){
     s.node.port.postMessage('flush');
   }
   async function start(target,lang){
-    if(current){if(current.target===target)stop();else notify('Finish the other recording first.');return}
+    if(current){if(current.target===target)stop();else notify(say('Finish the other recording first.'));return}
     if(!navigator.mediaDevices?.getUserMedia||!window.AudioWorkletNode||!window.AudioContext){
-      notify('Use the Asterhall launcher in a current Chrome or Edge browser.');return;
+      notify(say('Use the Asterhall launcher in a current Chrome or Edge browser.'));return;
     }
     prepare();
     const s={target,lang,preview:'',lastProbe:0,parts:[],samples:0,length:0,queue:[],quiet:0,phase:'starting',volume:0};
@@ -160,7 +160,7 @@ function createDictation({onState,onWords,notify}){
     }catch(err){
       if(current!==s)return;
       end(s);
-      notify(({NotAllowedError:'Microphone access was denied. Allow this site to use the mic and try again.',NotFoundError:'No microphone found. Connect a microphone and retry.',NotReadableError:'The microphone is busy. Close the other recorder and retry.'})[err.name]||'Could not start the microphone. Check the input device and browser.');
+      notify(({NotAllowedError:say('Microphone access was denied. Allow this site to use the mic and try again.'),NotFoundError:say('No microphone found. Connect a microphone and retry.'),NotReadableError:say('The microphone is busy. Close the other recorder and retry.')})[err.name]||say('Could not start the microphone. Check the input device and browser.'));
     }
   }
   function retry(){

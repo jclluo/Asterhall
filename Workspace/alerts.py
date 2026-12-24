@@ -16,6 +16,7 @@ import io
 import math
 import wave
 import winsound
+from language import say
 import notice_link
 
 # The script is constant. Titles, URLs and names are data, never shell input.
@@ -203,8 +204,8 @@ def start(data, port):
 
 def permission(thread, name, peer=False):
     if inbox:
-        action = 'Review the peer request in Asterhall.' if peer else 'Review the tool request in Asterhall.'
-        inbox.put('permission', thread, name + ' needs permission', action)
+        action = say('Review the peer request in Asterhall.' if peer else 'Review the tool request in Asterhall.')
+        inbox.put('permission', thread, say('{0} needs permission', name), action)
 
 
 def finished(db, job, names):
@@ -217,22 +218,22 @@ def finished(db, job, names):
         return
     count = len(rows)
     completed = sum(stage == 'complete' for _, stage in rows)
-    subject = names[rows[0][0]] if count == 1 else str(count) + ' agents'
-    task = 'Peer review' if job.is_review else 'Plan' if job.mode == 'plan' else 'Work'
+    subject = names[rows[0][0]] if count == 1 else say('{0} agents', count)
+    task = say('Peer review' if job.is_review else 'Plan' if job.mode == 'plan' else 'Work')
     if completed != count:
-        title = task + (' stopped' if all(s == 'stopped' for _,s in rows) else ' needs attention')
+        title = say('{0} stopped' if all(s == 'stopped' for _,s in rows) else '{0} needs attention', task)
         if any(stage == 'needs_attention' for _,stage in rows):
-            body = f'{subject} · Check the reply for unfinished work or blocked actions.'
+            body = say('{0} · Check the reply for unfinished work or blocked actions.', subject)
             if job.integration is not None:
                 applied, held = job.integration
-                body += f' {applied} files applied · {held} held for review.'
+                body += ' ' + say('{0} files applied · {1} held for review.', applied, held)
         else:
-            body = f'{completed} of {count} finished. Open Asterhall for details.'
+            body = say('{0} of {1} finished. Open Asterhall for details.', completed, count)
     elif job.integration is not None:
         applied, held = job.integration
-        title = 'Work ready for review' if held else 'Work finished'
-        body = f'{subject} · {applied} files applied · {held} held for review'
+        title = say('Work ready for review' if held else 'Work finished')
+        body = say('{0} · {1} files applied · {2} held for review', subject, applied, held)
     else:
-        title = task + ' finished'
-        body = subject + ' finished. Open Asterhall for the result.'
+        title = say('{0} finished', task)
+        body = say('{0} finished. Open Asterhall for the result.', subject)
     inbox.put('complete', job.thread, title, body, attention=completed!=count)

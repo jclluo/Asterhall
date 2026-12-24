@@ -1,7 +1,7 @@
 """Asterhall's standalone layout and offline dictation service. Python 3.10+."""
 from __future__ import annotations
 import argparse
-import collab, chatfiles, references
+import collab, chatfiles, language, references
 import shutil
 from urllib.parse import parse_qs, quote
 import ctypes
@@ -22,7 +22,7 @@ HOST = "127.0.0.1"
 APP = "asterhall-local-workspace-1"
 FILES = {"index.html": "text/html", "ui.css": "text/css", "projects.css": "text/css", "references.css": "text/css",
          "hall.css": "text/css", "desk.css": "text/css"}
-FILES.update(dict.fromkeys(["app.js", "squad.js", "peer.js", "projects.js", "worlds.js", "icons.js", "sprites.js", "palace.js", "salon.js",
+FILES.update(dict.fromkeys(["language.js", "phrases.js", "app.js", "squad.js", "peer.js", "projects.js", "worlds.js", "icons.js", "sprites.js", "palace.js", "salon.js",
                             "hall.js", "desk.js", "briefing.js", "references.js", "run_files.js", "bridge.js", "attachments.js", "voice.js", "capture.js"], "text/javascript"))
 inference = threading.Lock()
 model = None
@@ -241,9 +241,13 @@ class Workspace(BaseHTTPRequestHandler):
         name = "index.html" if path == "/" else path[1:]
         if name not in FILES:
             return self.reply(404)
-        body = (ROOT / name).read_bytes()
+        if name == 'phrases.js':
+            body = language.script()
+        else:
+            body = (ROOT / name).read_bytes()
         if name == 'index.html':
             body = body.replace(b'__ASTERHALL_STORAGE__', collab.roster.STORAGE.encode('ascii'))
+            body = language.page(body.decode('utf8')).encode('utf8')
         self.send_bytes(200, FILES[name], body)
 
     def do_POST(self):
@@ -278,7 +282,7 @@ class Workspace(BaseHTTPRequestHandler):
             except ValueError as e:return self.reply(400,error=str(e)[:180])
             except Exception:return self.reply(500,error='Peer service unavailable. Check receipt before retrying.')
         if self.path in ('/api/send','/api/new','/api/stop','/api/settings','/api/rescan','/api/resolve','/api/project','/api/move','/api/pick-folder','/api/peer-decision','/api/retry-plan','/api/tool-decision','/api/tool-details','/api/alerts','/api/reference','/api/git-review',
-                         '/api/briefing','/api/record','/api/brief','/api/answer','/api/session'):
+                         '/api/briefing','/api/record','/api/brief','/api/answer','/api/session','/api/language'):
             if (self.headers.get('Host')!=self.local_host or self.headers.get('Origin')!='http://'+self.local_host
                     or self.headers.get('Content-Type')!='application/json'
                     or self.headers.get('X-Asterhall-Client')!='workspace'):

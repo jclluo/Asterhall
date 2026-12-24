@@ -137,8 +137,8 @@ class References(unittest.TestCase):
 # Runs the message formatter from references.js without a page.
 FORMAT = r"""
 const fs=require('node:fs'),vm=require('node:vm');
-const [icons,source]=['icons.js','references.js'].map(name=>fs.readFileSync(name,'utf8'));
-const code=icons.split(/\r?\n/).find(x=>x.startsWith('const esc='))+"\nconst icon=()=>'';\n"+source.split('const filePreview=')[0]+
+const [language,icons,source]=['language.js','icons.js','references.js'].map(name=>fs.readFileSync(name,'utf8'));
+const code='const phrases={},document={documentElement:{lang:"en"}};\n'+language+icons.split(/\r?\n/).find(x=>x.startsWith('const esc='))+"\nconst icon=()=>'';\n"+source.split('const filePreview=')[0]+
  '\nfor(const t of texts)out.push([postBlocks(t),postLead(t)]);';
 const out=[];
 vm.runInNewContext(code,{texts:JSON.parse(fs.readFileSync(0,'utf8')),out});

@@ -5,7 +5,7 @@ const refSuffix='(?:#L\\d+(?:C\\d+)?(?:-L?\\d+)?|:\\d+(?::\\d+)?)?';
 const fileEnding=new RegExp('\\.(?:'+refExt+')'+refSuffix+'$','i');
 const bareRef=new RegExp('https?://[^\\s<>`]+|(?:^|(?<=[\\s\\u3000(（［「【\\[\\x22\\x27:：，。•]))((?:file:///)?(?:[a-z]:[/\\\\]|\\./)?(?:[\\p{L}\\p{N}_.@-]+[/\\\\])*[\\p{L}\\p{N}_@-][\\p{L}\\p{N}_.@-]*\\.(?:'+refExt+')'+refSuffix+')(?=$|[\\s!?,.;:~（【*`\\]）)。，、；：「」】\\x22\\x27])','giu');
 function refButton(target,label,summary){
- const hint=esc(target)+' · Click to preview, right-click for file actions';
+ const hint=say`${esc(target)} · Click to preview, right-click for file actions`;
  if(summary)return esc(label);
  return `<button type="button" class="refLink" data-ref="${esc(target)}" title="${hint}" aria-haspopup="true">${icon('notes')}${esc(label)}</button>`;
 }
@@ -62,7 +62,7 @@ function postBlocks(text){
  return parts.map(p=>p.lines?`<div class="codeBlock">${p.lang?`<span>${esc(p.lang)}</span>`:''}<pre><code>${esc(p.lines.join('\n'))}</code></pre></div>`:`<p>${postBody(p.text)}</p>`).join('')
 }
 // The collapsed line of a long message shows its words, not its code.
-const postLead=text=>fences(text).filter(p=>p.text).map(p=>p.text).join(' ').trim()||'Code';
+const postLead=text=>fences(text).filter(p=>p.text).map(p=>p.text).join(' ').trim()||say('Code');
 
 const filePreview=(()=>{
  const panel=document.getElementById('fileView'),menu=document.getElementById('fileMenu');
@@ -97,12 +97,12 @@ const filePreview=(()=>{
   source=null;
  }
  function actions(ref,info,menuMode){
-  let html=menuMode?control('preview','sidebar','Preview on right'):'';
-  if(info?.canOpen)html+=control('open','go',info.kind==='folder'?'Open folder':/\.html?$/i.test(info.name)?'Open in browser':'Open in default app');
-  if(info?.path)html+=control('reveal','folder','Show in Explorer');
-  if(info?.saved&&/^(image|audio|video)\/|^application\/pdf$/.test(info.kind))html+=control('download','save','Save a copy');
-  if(ref.attachment)html+=`<a href="/api/file/${encodeURIComponent(ref.attachment)}" download>${icon('save')}Download</a>`;
-  if(info?.path||ref.ref)html+=control('copy','copy',info?.path?'Copy path':'Copy reference');
+  let html=menuMode?control('preview','sidebar',say('Preview on right')):'';
+  if(info?.canOpen)html+=control('open','go',info.kind==='folder'?say('Open folder'):/\.html?$/i.test(info.name)?say('Open in browser'):say('Open in default app'));
+  if(info?.path)html+=control('reveal','folder',say('Show in Explorer'));
+  if(info?.saved&&/^(image|audio|video)\/|^application\/pdf$/.test(info.kind))html+=control('download','save',say('Save a copy'));
+  if(ref.attachment)html+=say`<a href="/api/file/${encodeURIComponent(ref.attachment)}" download>${icon('save')}Download</a>`;
+  if(info?.path||ref.ref)html+=control('copy','copy',info?.path?say('Copy path'):say('Copy reference'));
   return html;
  }
  async function perform(action,ref,info,el){
@@ -111,7 +111,7 @@ const filePreview=(()=>{
   if(action==='close')return close();
   if(action==='wide'){
    const expanded=layout.classList.toggle('fileWide');
-   panel.querySelector('[data-file-action=wide]').outerHTML=control('wide',expanded?'restore':'expand',expanded?'Restore width':'Expand preview',true);
+   panel.querySelector('[data-file-action=wide]').outerHTML=control('wide',expanded?'restore':'expand',expanded?say('Restore width'):say('Expand preview'),true);
    return;
   }
   try{
@@ -120,7 +120,7 @@ const filePreview=(()=>{
     const a=document.createElement('a');a.href=stream;a.download=info.name;a.click();
    }else if(action==='copy'){
     await navigator.clipboard.writeText(info?.path||ref.ref);
-    notify(info?.path?'File path copied.':'Reference copied.');
+    notify(info?.path?say('File path copied.'):say('Reference copied.'));
    }else if(action==='reveal'||action==='open')await request(ref,action);
   }catch(err){notify(err.message)}
  }
@@ -135,7 +135,7 @@ const filePreview=(()=>{
   menuOwner=owner;
   function render(info){
    if(menuOwner!==owner)return;
-   menu.innerHTML=`<div title="${esc(info?.path||ref.ref||'Attachment')}">${esc(info?.name||ref.ref||'Attachment')}</div>`+actions(ref,info,true);
+   menu.innerHTML=`<div title="${esc(info?.path||ref.ref||say('Attachment'))}">${esc(info?.name||ref.ref||say('Attachment'))}</div>`+actions(ref,info,true);
    wire(menu,ref,info,el);
    if(!menu.matches(':popover-open'))menu.showPopover();
    menu.style.left=Math.max(8,Math.min(x||bounds.left,innerWidth-menu.offsetWidth-9))+'px';
@@ -169,7 +169,7 @@ const filePreview=(()=>{
   view.replaceChildren(doc);
   if(info.limited||lines.length>6000||info.line&&!target){
    const note=document.createElement('div');note.className='refNotice';
-   note.textContent=info.line&&!target?'The cited line is outside this preview.':'Preview truncated. Open the original for the full file.';
+   note.textContent=info.line&&!target?say('The cited line is outside this preview.'):say('Preview truncated. Open the original for the full file.');
    view.prepend(note);
   }
   if(target)requestAnimationFrame(()=>{view.scrollTop=target.offsetTop-view.clientHeight*.32});
@@ -182,13 +182,13 @@ const filePreview=(()=>{
  async function show(ref,el){
   const back=selected?.gallery;
   clear();if(!back)source=el;selected=ref;drawer=false;
-  panel.innerHTML=`<div class="bar"><h2>File preview</h2>${control('wide','expand','Expand preview',true)}${control('close','close','Close preview',true)}</div>
+  panel.innerHTML=say`<div class="bar"><h2>File preview</h2>${control('wide','expand',say('Expand preview'),true)}${control('close','close',say('Close preview'),true)}</div>
    <div class="refInfo"><strong>Opening…</strong><small></small></div><div class="refTools"></div>
    <div class="refContent" role="region" aria-label="File contents" tabindex="0" aria-busy="true"></div>`;
   panels();wire(panel,ref,null,el);
   if(back){
    const bar=panel.querySelector('.bar');
-   bar.insertAdjacentHTML('afterbegin',control('back','back','Back to files',true));
+   bar.insertAdjacentHTML('afterbegin',control('back','back',say('Back to files'),true));
    bar.firstElementChild.onclick=e=>{e.stopPropagation();files(back.run,back)};
   }
   const title=panel.querySelector('.refInfo strong'),details=panel.querySelector('.refInfo small'),tools=panel.querySelector('.refTools'),view=panel.querySelector('.refContent');
@@ -198,20 +198,20 @@ const filePreview=(()=>{
    info=await request(ref,'inspect');
    if(selected!==ref)return;
    title.textContent=info.name;title.title=info.path||info.name;
-   details.textContent=[info.kind==='folder'?'Folder':size(info.size),info.line?'Line '+info.line:'',info.path||(info.saved?'Saved version':'Chat attachment')].filter(Boolean).join(' · ');
+   details.textContent=[info.kind==='folder'?say('Folder'):size(info.size),info.line?say`Line ${info.line}`:'',info.path||(info.saved?say('Saved version'):say('Chat attachment'))].filter(Boolean).join(' · ');
    details.title=info.path||info.name;
    tools.innerHTML=actions(ref,info,false);wire(panel,ref,info,el);
-   if(info.kind==='folder'){view.textContent='Open this folder in Explorer to browse its contents.';return}
+   if(info.kind==='folder'){view.textContent=say('Open this folder in Explorer to browse its contents.');return}
    if(info.kind.startsWith('audio/')||info.kind.startsWith('video/')){
     const {stream}=await request(ref,'stream');
     if(selected!==ref)return;
     const media=document.createElement(info.kind.split('/')[0]);
     media.title=info.name;media.controls=true;media.preload='metadata';
-    media.onerror=()=>view.textContent='This format could not be previewed. Use the file actions above.';
+    media.onerror=()=>view.textContent=say('This format could not be previewed. Use the file actions above.');
     media.src=stream;view.replaceChildren(media);return;
    }
    if(info.kind==='other'||info.limited&&info.kind!=='text'){
-    view.textContent=info.kind==='other'?'No preview for this file type.':'Media larger than 32 MB needs to open outside Asterhall.';
+    view.textContent=info.kind==='other'?say('No preview for this file type.'):say('Media larger than 32 MB needs to open outside Asterhall.');
     return;
    }
    if(info.kind==='text'){
@@ -219,20 +219,20 @@ const filePreview=(()=>{
     if(selected===ref)textView(view,content.text,info);
    }else{
     const response=await fetch('/api/reference',{method:'POST',headers:{'Content-Type':'application/json','X-Asterhall-Client':'workspace'},body:JSON.stringify({...ref,action:'content'})});
-    if(!response.ok)throw Error((await response.json()).error||'Preview unavailable.');
+    if(!response.ok)throw Error((await response.json()).error||say('Preview unavailable.'));
     const blob=await response.blob();
     if(selected!==ref)return;
     const node=document.createElement(info.kind==='application/pdf'?'iframe':'img');
     node.title=info.name;
     if(node.tagName==='IMG')node.alt=info.name;
-    node.onerror=()=>view.textContent='Preview unavailable. Use the file actions above.';
+    node.onerror=()=>view.textContent=say('Preview unavailable. Use the file actions above.');
     url=URL.createObjectURL(blob.slice(0,blob.size,info.kind));
     node.src=url+(node.tagName==='IFRAME'?'#toolbar=1&view=FitH':'');
     view.replaceChildren(node);
    }
   }catch(err){
    if(selected!==ref)return;
-   if(!info){title.textContent=ref.ref||ref.asset||'Attachment';tools.innerHTML=actions(ref,null,false)}
+   if(!info){title.textContent=ref.ref||ref.asset||say('Attachment');tools.innerHTML=actions(ref,null,false)}
    view.textContent=err.message;
   }finally{view.setAttribute('aria-busy','false')}
  }

@@ -3,7 +3,7 @@
 let frame=0,lighting=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const manor=(()=>{
  const home=document.querySelector('#home');
- const skyNames=['Follow the clock','Daylight','Dusk','Moonlit','Starport'],skyKeys=['','day','dusk','night','station'];
+ const skyNames=[say('Follow the clock'),say('Daylight'),say('Dusk'),say('Moonlit'),say('Starport')],skyKeys=['','day','dusk','night','station'];
  const HEIGHT=128,PACE=250;
  let sky='night',choice=0,view='hall',expanded=false,sheet=null,agent=-1;
  let layout=null,vista=null,cast=null,painted='',clockTime=0,last=0,timer=0;
@@ -32,23 +32,22 @@ const manor=(()=>{
   return {...sum,progress:{done:sum.tasks.done||0,total},pending:waitingForReview().length,
    active:Object.fromEntries(Object.keys(palace.rooms).map(key=>[key,key!=='salon'&&team.some((_,i)=>roomOf(i)===key)]))}
  }
- const many=(n,one,more=one+'s')=>n+' '+(n===1?one:more);
  function plaque(key,info){
   const here=team.filter((_,i)=>roomOf(i)===key).length,open=(info.tasks.todo||0)+(info.tasks.doing||0)+(info.tasks.blocked||0)+(info.tasks.review||0);
   switch(key){
-   case 'observatory':return info.progress.total?`${info.progress.done} of ${info.progress.total} tasks done`:'Set the course';
-   case 'council':return here?here+' planning':info.proposed?many(info.proposed,'decision')+' to settle':'Plan together';
-   case 'workshop':return here?here+' working':open?many(open,'open task'):'No open tasks';
-   case 'archive':return here?here+' reviewing':info.decisions+info.facts?many(info.decisions,'decision')+' · '+many(info.facts,'fact'):'Nothing filed yet';
-   case 'post':return info.mine?info.mine+' waiting for you':info.asks?many(info.asks,'open question'):'No open questions';
-   case 'gate':return info.pending?info.pending+' to approve':'All clear';
-   default:return here?here+' resting':'Everyone is busy'
+   case 'observatory':return info.progress.total?say`${info.progress.done} of ${info.progress.total} tasks done`:say('Set the course');
+   case 'council':return here?say`${here} planning`:info.proposed?say`${count(info.proposed,'decision')} to settle`:say('Plan together');
+   case 'workshop':return here?say`${here} working`:open?count(open,'open task'):say('No open tasks');
+   case 'archive':return here?say`${here} reviewing`:info.decisions+info.facts?count(info.decisions,'decision')+' · '+count(info.facts,'fact'):say('Nothing filed yet');
+   case 'post':return info.mine?say`${info.mine} waiting for you`:info.asks?count(info.asks,'open question'):say('No open questions');
+   case 'gate':return info.pending?say`${info.pending} to approve`:say('All clear');
+   default:return here?say`${here} resting`:say('Everyone is busy')
   }
  }
  function statusLine(info){
-  const busy=team.filter(b=>b.working).length,parts=[busy?busy+' at work':'Everyone is resting'];
-  if(info.mine)parts.push(many(info.mine,'question')+' for you');
-  if(info.pending)parts.push(info.pending+' to approve');
+  const busy=team.filter(b=>b.working).length,parts=[busy?say`${busy} at work`:say('Everyone is resting')];
+  if(info.mine)parts.push(say`${count(info.mine,'question')} for you`);
+  if(info.pending)parts.push(say`${info.pending} to approve`);
   return parts.join(' · ')
  }
  // The fullest useful signal: the session this agent touched last, inside the current scope.
@@ -192,18 +191,18 @@ const manor=(()=>{
  const candle=s=>{
   if(!s)return '';
   const full=s.used&&s.size?Math.min(1,s.used/s.size):null;
-  return `<i class="candle ${full>=(hub.sessions?.full||.65)?'low':''}" style="--left:${full==null?.8:1-full}" title="${full==null?'Session open':'Session '+Math.round(full*100)+'% full'}"></i>`
+  return `<i class="candle ${full>=(hub.sessions?.full||.65)?'low':''}" style="--left:${full==null?.8:1-full}" title="${full==null?say('Session open'):say`Session ${Math.round(full*100)}% full`}"></i>`
  };
- function hero(i){const b=team[i];return `<button class="hero" data-map="agent${i}" style="--t:${b.tint}" aria-label="${esc(b.name)}, ${esc(b.state)}, in the ${palace.rooms[roomOf(i)].name}"><span>${dot(i)}<b>${esc(b.name)}</b>${candle(sessionOf(i))}</span></button>`}
+ function hero(i){const b=team[i];return say`<button class="hero" data-map="agent${i}" style="--t:${b.tint}" aria-label="${esc(b.name)}, ${esc(b.state)}, in the ${palace.rooms[roomOf(i)].name}"><span>${dot(i)}<b>${esc(b.name)}</b>${candle(sessionOf(i))}</span></button>`}
  function render(){
   setSky(choice);home.dataset.sky=sky;home.classList.toggle('inRoom',view==='salon');
   if(view==='salon')return renderSalon();
   painted='';
-  home.innerHTML=`<div class="hallScroll"><div class="hallStage"><canvas class="vista" aria-hidden="true"></canvas><canvas class="cast" aria-hidden="true"></canvas>
+  home.innerHTML=say`<div class="hallScroll"><div class="hallStage"><canvas class="vista" aria-hidden="true"></canvas><canvas class="cast" aria-hidden="true"></canvas>
    <div class="plaques">${Object.entries(palace.rooms).map(([key,r])=>`<button class="plaque" data-map="room:${key}"><span><b>${r.name}</b><small></small></span></button>`).join('')}</div>
    <div class="company">${team.map((_,i)=>hero(i)).join('')}</div></div></div>
    <div class="hallTitle"><button data-map="scope" aria-haspopup="dialog" title="Choose what the hall shows"><h1></h1>${icon('down')}</button><p role="status"></p></div>
-   <div class="hallTools">${tool('salon','heart','Enter the salon','<span>Salon</span>')}${tool('sky',sky==='day'?'sun':'moon','Change the sky')}${tool('pause',paused?'play':'pause',paused?'Resume motion':'Pause motion')}${tool('expand',expanded?'restore':'expand',expanded?'Exit focus':'Focus on the hall')}</div>
+   <div class="hallTools">${tool('salon','heart',say('Enter the salon'),say`<span>Salon</span>`)}${tool('sky',sky==='day'?'sun':'moon',say('Change the sky'))}${tool('pause',paused?'play':'pause',paused?say('Resume motion'):say('Pause motion'))}${tool('expand',expanded?'restore':'expand',expanded?say('Exit focus'):say('Focus on the hall'))}</div>
    <form class="hallAsk"><input id="hallText" maxlength="8000" autocomplete="off" aria-label="Brief the team" placeholder="What should the team work on?"><button class="primary" type="submit">Brief the team${icon('arrow')}</button></form>
    <aside class="hallSheet" hidden></aside>`;
   vista=home.querySelector('.vista');cast=home.querySelector('.cast');layout=null;
@@ -219,7 +218,7 @@ const manor=(()=>{
   if(home.querySelectorAll('.hallStage .hero').length!==team.length)return render();
   const p=scope(),info=totals();
   home.querySelector('.hallTitle h1').textContent=p?.title||'Asterhall';
-  home.querySelector('.hallTitle p').textContent=hub.ready?statusLine(info):'Reconnecting…';
+  home.querySelector('.hallTitle p').textContent=hub.ready?statusLine(info):say('Reconnecting…');
   for(const el of home.querySelectorAll('.plaque')){
    const key=el.dataset.map.slice(5),text=plaque(key,info);
    el.querySelector('small').textContent=text;el.setAttribute('aria-label',palace.rooms[key].name+': '+text);
@@ -228,7 +227,7 @@ const manor=(()=>{
   home.querySelectorAll('.hallStage .hero').forEach((el,i)=>{
    const next=hero(i).replace(/^<button[^>]*>|<\/button>$/g,'');
    if(el.dataset.mark!==next){el.innerHTML=next;el.dataset.mark=next}
-   el.setAttribute('aria-label',`${team[i].name}, ${team[i].state}, in the ${palace.rooms[roomOf(i)].name}`)
+   el.setAttribute('aria-label',say`${team[i].name}, ${team[i].state}, in the ${palace.rooms[roomOf(i)].name}`)
   });
   watchMail();place();
   // Keep a half-written answer on screen.
@@ -243,7 +242,7 @@ const manor=(()=>{
   box.classList.toggle('left',room.col==='R');
   const body=agent<0?roomSheet(key,scope()):agentSheet(agent,scope());
   const top=box.scrollTop;
-  box.innerHTML=`<div class="bar"><h2>${agent<0?esc(room.name):esc(team[agent].name)}</h2><button data-map="closeSheet" title="Close" aria-label="Close">${icon('close')}</button></div>${body}`;
+  box.innerHTML=say`<div class="bar"><h2>${agent<0?esc(room.name):esc(team[agent].name)}</h2><button data-map="closeSheet" title="Close" aria-label="Close">${icon('close')}</button></div>${body}`;
   box.hidden=false;box.scrollTop=focus?0:top;
   home.querySelectorAll('.plaque').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.map==='room:'+key)));
   if(focus)box.querySelector('[data-map=closeSheet]').focus({preventScroll:true});
@@ -256,18 +255,18 @@ const manor=(()=>{
  }
  function chooseScope(){
   const p=scope(),row=(id,title,note)=>`<button class="rowBtn" data-action="hallScope:${id}">${icon((p?.id||'')===id?'check':'layers')}<span>${esc(title)}<small>${esc(note)}</small></span></button>`;
-  const note=x=>{const v=hub.pulse?.[x.id];const open=v?['todo','doing','blocked','review'].reduce((n,k)=>n+(v.tasks[k]||0),0):0;return open?many(open,'open task')+(v.mine?' · '+many(v.mine,'question')+' for you':''):'No open tasks'};
-  dialog('Show in the hall',row('','Every project','The whole workspace at once')+hub.projects.map(x=>row(x.id,x.title,note(x))).join('')+
-   (p?`<div class="bottomButtons">${btn('project:'+p.id,'Open the project desk','arrow','Open '+esc(p.title))}</div>`:''))
+  const note=x=>{const v=hub.pulse?.[x.id];const open=v?['todo','doing','blocked','review'].reduce((n,k)=>n+(v.tasks[k]||0),0):0;return open?count(open,'open task')+(v.mine?say` · ${count(v.mine,'question')} for you`:''):say('No open tasks')};
+  dialog(say('Show in the hall'),row('',say('Every project'),say('The whole workspace at once'))+hub.projects.map(x=>row(x.id,x.title,note(x))).join('')+
+   (p?`<div class="bottomButtons">${btn('project:'+p.id,say('Open the project desk'),'arrow',say`Open ${esc(p.title)}`)}</div>`:''))
  }
 
  // --- Salon close-up
  function renderSalon(){
   const action=(key,glyph,label,cap='')=>`<button data-map="${key}" aria-label="${label}" title="${label}">${icon(glyph)}${cap}</button>`;
-  home.innerHTML=`<div class="roomView"><canvas class="vista" aria-hidden="true"></canvas><canvas class="cast" aria-hidden="true"></canvas>
+  home.innerHTML=say`<div class="roomView"><canvas class="vista" aria-hidden="true"></canvas><canvas class="cast" aria-hidden="true"></canvas>
    <div class="company">${team.map((b,i)=>`<button class="hero" data-map="choose${i}" style="--t:${b.tint}" aria-label="${esc(b.name)} · ${esc(b.state)}" aria-pressed="${i===chosen}"><span>${dot(i)}${esc(b.name)}</span></button>`).join('')}</div>
    <div class="roomTitle"><h1>Salon</h1><div>${icon(sky==='day'?'sun':'moon')}<time id="clock"></time></div></div>
-   <div class="roomControls">${action('hall','back','Back to the hall','<span>Hall</span>')}${action('sky',sky==='day'?'sun':'moon','Change the sky')}${action('pause',paused?'play':'pause',paused?'Resume motion':'Pause motion')}${action('expand',expanded?'restore':'expand',expanded?'Exit focus':'Focus on the salon')}</div>
+   <div class="roomControls">${action('hall','back',say('Back to the hall'),say`<span>Hall</span>`)}${action('sky',sky==='day'?'sun':'moon',say('Change the sky'))}${action('pause',paused?'play':'pause',paused?say('Resume motion'):say('Pause motion'))}${action('expand',expanded?'restore':'expand',expanded?say('Exit focus'):say('Focus on the salon'))}</div>
    <div class="roomDock"></div></div>`;
   cast=home.querySelector('.cast');vista=home.querySelector('.vista');clock();setupSalon();dock()
  }
@@ -275,7 +274,7 @@ const manor=(()=>{
   const d=home.querySelector('.roomDock');if(!d)return;
   const b=team[chosen],chat=hub.rooms.find(t=>!t.archived&&t.member===chosen);
   d.hidden=!b;
-  d.innerHTML=b?`<div class="picked" style="--t:${b.tint}">${dot(chosen)}<b>${esc(b.name)}</b><span>${esc(b.state)}</span></div>
+  d.innerHTML=b?say`<div class="picked" style="--t:${b.tint}">${dot(chosen)}<b>${esc(b.name)}</b><span>${esc(b.state)}</span></div>
    <button data-action="profile:${chosen}">Settings</button><button class="talkTo" data-action="${chat?'thread:'+chat.id:'newDM:'+chosen}">${icon('message')}Chat</button>
    <button data-map="deselect" aria-label="Clear selection">${icon('close')}</button>`:'';
   home.querySelectorAll('.hero').forEach((a,i)=>a.setAttribute('aria-pressed',String(i===chosen)))
@@ -309,13 +308,13 @@ const manor=(()=>{
   }
   const data=spots.map(({x,y,size},i)=>({x,y,size,id:team[i].id,i,pose:team[i].working?'work':'idle',frame:paused?0:(frame+i*2)%8,selected:i===chosen}));
   let custom=false;
-  if(roomRenderer)try{custom=roomRenderer.draw({canvas:cast,context:c,width:w,height:h,pixelRatio:d,actors:data,paused,lighting})===true}catch(e){console.warn('Room renderer unavailable',e);roomRenderer=null}
+  if(roomRenderer)try{custom=roomRenderer.draw({canvas:cast,context:c,width:w,height:h,pixelRatio:d,actors:data,paused,lighting})===true}catch(e){console.warn(say('Room renderer unavailable'),e);roomRenderer=null}
   if(!custom)for(const {x,y,size,i,pose,frame:f,selected} of data){
    c.save();c.shadowColor=selected?team[i].tint:'#1a0b2880';c.shadowBlur=(selected?15:6)*d;c.shadowOffsetY=3*d;
    c.drawImage(asterhallFrame(team[i],f,pose),x-size*7/15,y-size*.94,size*14/15,size);c.restore()
   }
  }
- function clock(){const el=home.querySelector('#clock');if(el)el.textContent=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}
+ function clock(){const el=home.querySelector('#clock');if(el)el.textContent=new Date().toLocaleTimeString(locale||'en-US',{hour:'numeric',minute:'2-digit'})}
 
  home.addEventListener('click',e=>{
   const cmd=e.target.closest('[data-map]')?.dataset.map;if(!cmd)return;

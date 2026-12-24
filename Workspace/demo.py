@@ -1,6 +1,6 @@
 """Open a disposable workspace with scripted agents. No provider is contacted and no quota is used.
 
-python demo.py [--port 41990] [--folder PATH]
+python demo.py [--port 41990] [--folder PATH] [--language zh]
 """
 import argparse
 import itertools
@@ -14,6 +14,11 @@ import threading
 import time
 
 HERE = Path(__file__).resolve().parent
+TITLE = 'Moonlit Ferry'
+SECOND = 'Harbour website'
+CHATS = ('Boarding and the clock', 'Saving a crossing')
+QUESTIONS = ('How should boarding work when the clock is almost at zero?', 'Look for weak spots in how we save progress.',
+             'What do other harbour games do while passengers wait?')
 GOAL = 'Ship a small browser game about running a night ferry between four docks. One full crossing takes about ten minutes.'
 RULES = '''Plain JavaScript with no build step.
 Every timer also has a visible cue.
@@ -69,6 +74,10 @@ WORK = [
      'Changed `input.js` and added `tests/keyboard.js`.', '::fact | Focus returns to the queue when the gate closes'),
 ]
 
+SHARES = ('the queue and the gate', 'captions and radio lines', 'save and restore', 'keyboard play')
+SHARE = 'I will take {0} and leave the other files alone.'
+CHECKED = 'I checked this against the current build.'
+
 # Small files behind the names that the scripted replies cite.
 FILES = {
     'README.md': '# Moonlit Ferry\n\nA browser game about running a night ferry between four docks.\n\nOpen `index.html`. There is no build step.\n',
@@ -95,14 +104,13 @@ class Script:
     def reply(self, job, work):
         asks = (job.inbox or {}).get('asks', [])
         if asks and job.wave:
-            return 'I checked this against the current build.\n\n' + '\n'.join(
+            return CHECKED + '\n\n' + '\n'.join(
                 f"::answer #Q{r['number']} | {ANSWERS[job.agent % 4]}" for r in asks)
         if work:
             text, line = WORK[job.agent % 4]
             return self.lines(job.agent, [text, line])
         if job.parallel:
-            return 'I will take ' + ('the queue and the gate', 'captions and radio lines', 'save and restore', 'keyboard play')[job.agent % 4] + \
-                ' and leave the other files alone.'
+            return SHARE.format(SHARES[job.agent % 4])
         return self.lines(job.agent, PLANS[job.agent % 4])
 
     def attempt(self, job, prompt, work, flags):
@@ -129,13 +137,13 @@ def wait(collab):
 def seed(collab, script):
     """Fill the project through the same actions the interface uses."""
     act, key = collab.action, None
-    act('project', dict(title='Moonlit Ferry', kind='new', theme='frost', team=[0, 1, 2, 3], settings={}))
+    act('project', dict(title=TITLE, kind='new', theme='frost', team=[0, 1, 2, 3], settings={}))
     with collab.database() as db:
-        key = next(p['id'] for p in collab.projects.catalog(db) if p['title'] == 'Moonlit Ferry')
+        key = next(p['id'] for p in collab.projects.catalog(db) if p['title'] == TITLE)
         folder = collab.projects.root(db, collab.PROJECTS, key)
     for name, text in FILES.items():
         (Path(folder) / name).write_text(text, encoding='utf8')
-    act('project', dict(title='Harbour website', kind='new', theme='dusk', team=[1, 2], settings={}))
+    act('project', dict(title=SECOND, kind='new', theme='dusk', team=[1, 2], settings={}))
     act('brief', dict(project=key, goal=GOAL, rules=RULES, rev=0))
     refs = {}
     for kind, title, body, status, owner, depends in RECORDS:
@@ -149,20 +157,32 @@ def seed(collab, script):
                          parallel=False, history=False, carry=carry, **extra))
         wait(collab)
 
-    first = act('new', dict(title='Boarding and the clock', project=key))['id']
-    ask(first, [0, 3], 'How should boarding work when the clock is almost at zero?', exchanges=1)
-    second = act('new', dict(title='Saving a crossing', project=key))['id']
-    ask(second, [2], 'Look for weak spots in how we save progress.')
-    ask(first, [1], 'What do other harbour games do while passengers wait?')
+    first = act('new', dict(title=CHATS[0], project=key))['id']
+    ask(first, [0, 3], QUESTIONS[0], exchanges=1)
+    second = act('new', dict(title=CHATS[1], project=key))['id']
+    ask(second, [2], QUESTIONS[1])
+    ask(first, [1], QUESTIONS[2])
     return key
 
 
-def serve(port, static):
+def translate():
+    """Tell the same story in Chinese."""
+    import demo_chinese as story
+    FILES.update(story.FILES)
+    globals().update({k: v for k, v in vars(story).items() if k.isupper() and k != 'FILES'})
+
+
+def serve(port, static, chosen):
     import asterhall
     import alerts
     import collab
     import discovery
+    import language
     import sessions
+    if chosen == 'zh':
+        translate()
+    language.load(collab.DATA)
+    language.choose(chosen)
     script = Script(collab, sessions)
     collab.Job.attempt = lambda job, prompt, work, flags: script.attempt(job, prompt, work, flags)
     collab.LAUNCH = None                       # Any real launch would fail loudly.
@@ -187,10 +207,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--port', type=int, default=41990)
     parser.add_argument('--folder', type=Path, help='A new folder, or an earlier demo folder. Default: a temporary folder removed on exit.')
+    parser.add_argument('--language', choices=('en', 'zh'), default='en', help='Interface and demo content.')
     parser.add_argument('--serve', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.serve:
-        return serve(args.port, args.serve)
+        return serve(args.port, args.serve, args.language)
     import json
     import setup_asterhall
     root = Path(tempfile.mkdtemp(prefix='asterhall-demo-'))
@@ -198,12 +219,18 @@ def main():
     try:
         # A named folder is kept and can be opened again. Only a demo folder is ever reused.
         if not (target / 'Workspace/demo.py').is_file():
-            setup_asterhall.install(target, json.loads((HERE.parent / 'examples/team.json').read_text('utf8')), args.port)
+            config = json.loads((HERE.parent / 'examples/team.json').read_text('utf8'))
+            if args.language == 'zh':
+                from demo_chinese import TEAM
+                config['owner'] = '你'
+                for bot, words in zip(config['bots'], TEAM):
+                    bot.update(zip(('name', 'role'), words))
+            setup_asterhall.install(target, config, args.port)
         script = target / 'Workspace/demo.py'
         for source in HERE.glob('*.*'):
             if source.suffix in ('.py', '.mjs') and not source.name.startswith('test_'):
                 shutil.copyfile(source, script.with_name(source.name))
-        subprocess.run([sys.executable, '-B', str(script), '--serve', str(HERE), '--port', str(args.port)], check=False)
+        subprocess.run([sys.executable, '-B', str(script), '--serve', str(HERE), '--port', str(args.port), '--language', args.language], check=False)
     except KeyboardInterrupt:
         pass
     finally:
