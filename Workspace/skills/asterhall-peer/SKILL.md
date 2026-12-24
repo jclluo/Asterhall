@@ -13,7 +13,7 @@ python -B $peer list
 $ticket = (python -B $peer id | ConvertFrom-Json).receipt
 ```
 
-Use the bot IDs and project membership returned by `list`. A provider can host several bots. Inside Asterhall the sender and project are bound to the turn. Outside Asterhall supply your own bot ID with `--from` when it cannot be inferred. Replace the example IDs below with real ones from the list. Omit the project for a general conversation.
+Use the bot IDs and project membership returned by `list`. A harness can host several bots. Inside Asterhall the sender and project are bound to the turn. Outside Asterhall supply your own bot ID with `--from` when it cannot be inferred. Replace the example IDs below with real ones from the list. Omit the project for a general conversation.
 
 Only send a request the user authorized. Use the smallest useful question and only the files the user intended to share. Leave out private chats, profiles, secrets and memories. A recipient may use provider quota. Never use an agent's identity to bypass approval.
 

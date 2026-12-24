@@ -5,7 +5,7 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager
 import discovery, preferences, parallel, projects, peer, discussion, antigravity
-import deepseek_acp, chatfiles, work_tools, git_review
+import acp, deepseek_acp, harnesses, chatfiles, work_tools, git_review
 import archive, mail, packets, relay, sessions, signals
 import profiles as roster
 import alerts
@@ -41,8 +41,8 @@ uid=lambda:uuid.uuid4().hex
 
 LAUNCH=subprocess.Popen
 def availability(force=False):
-    engines=discovery.scan(force)
-    return [dict(engines[provider(i)],name=name) for i,name in enumerate(NAMES)]
+    discovery.scan(force)
+    return [dict(discovery.entry(provider(i)),name=name) for i,name in enumerate(NAMES)]
 
 @contextmanager
 def database(write=False):
@@ -107,11 +107,12 @@ def state(after=0,known=None):
             j=RUNNING.get(job['id'])
             if j:job.update(phase=j.phase,parallel=j.parallel,discussion=j.maximum>1,relay=j.relay,wave=j.wave,
                             review=j.is_review,permissions=j.permissions.list())
-        result=dict(retries=retry_options(db),peers=peer.overview(db),peerFiles=peer.peer_files(db,after),projects=projects.catalog(db),plugins=roster.per_bot(preferences.integrations()),posts=posts,jobs=jobs,threads=threads,settings=preferences.read(db),liveAgents=agents,
+        result=dict(retries=retry_options(db),peers=peer.overview(db),peerFiles=peer.peer_files(db,after),projects=projects.catalog(db),plugins=roster.per_bot(preferences.integration),posts=posts,jobs=jobs,threads=threads,settings=preferences.read(db),liveAgents=agents,
                     look=themes.view(),pulse=archive.pulse(db),sessions=sessions.overview(db),mail=mail.overview(db))
         if not after or known not in (None,roster.STAMP):
             result.update(agents=agents,roster=roster.PUBLIC,rosterStamp=roster.STAMP,owner=roster.OWNER,
-                          models=roster.per_bot(preferences.MODELS),efforts=roster.per_bot(preferences.EFFORTS))
+                          models=roster.per_bot(preferences.models),efforts=roster.per_bot(preferences.efforts),
+                          harnesses=squad.used(),defaults=[preferences.default(i) for i in roster.SLOTS])
         if not after:
             result.update(files=[dict(r) for r in db.execute('select id,thread,name,size,mime from files')],
                         stats={table:db.execute('select count(*) from '+table).fetchone()[0] for table in ('origin','reviews','handoffs','tasks','files')})
@@ -134,6 +135,7 @@ def dossier(thread):
                       join handoffs h on h.id=t.id where t.thread=? order by t.rowid desc""",(thread,))])
 
 def command(i,work,flags,seat=None):
+    if not harnesses.is_native(i):return discovery.harness_command(i)
     path=discovery.locate(i)
     binary=str(path)
     if i==0:return [binary,'app-server','--listen','stdio://']
@@ -243,7 +245,7 @@ class Job:
                 try:
                     argv=command(provider(self.agent),work,flags,self.session)
                     if self.cancel.is_set():raise InterruptedError
-                    env=cli_environment(provider(self.agent))
+                    env=cli_environment(provider(self.agent)) if harnesses.is_native(provider(self.agent)) else acp.environment(provider(self.agent))
                     env['ASTERHALL_PEER_CONTEXT']=self.peer_context
                     if provider(self.agent)==1:
                         env.pop('ASTERHALL_INPUT_ROOT',None)
@@ -251,7 +253,7 @@ class Job:
                     if provider(self.agent)==3:
                         env['DSH_PERMISSION_MODE']='workspace-write' if work else 'read-only'
                     proc=LAUNCH(argv,cwd=self.tree,env=env,shell=False,stdin=subprocess.PIPE,
-                        stdout=subprocess.PIPE,stderr=subprocess.DEVNULL if provider(self.agent) in (1,3) else subprocess.PIPE,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+                        stdout=subprocess.PIPE,stderr=subprocess.DEVNULL if provider(self.agent) not in (0,2) else subprocess.PIPE,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
                     break
                 except (FileNotFoundError,PermissionError):
                     # Retry only a failed spawn. A started CLI may already have acted.
@@ -268,6 +270,8 @@ class Job:
                 return antigravity.exchange(self,proc,prompt)
             if provider(self.agent)==3:
                 return deepseek_acp.exchange(self,proc,prompt,work)
+            if not harnesses.is_native(provider(self.agent)):
+                return acp.exchange(self,proc,prompt,work,ENGINES[self.agent])
             raw=(self.session.text(prompt) if self.session else str(prompt)).encode('utf-8')
             if self.session:self.session.sent=True
             deadline=time.monotonic()+3600

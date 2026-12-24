@@ -44,9 +44,9 @@ class Language(unittest.TestCase):
                 continue
             for quoted in re.findall(r"\bsay\('((?:[^'\\]|\\.)*)'\)", path.read_text('utf8')):
                 self.assertIn(' '.join(quoted.split()), words, path.name)
-        for name in ('alerts.py', 'tray.py', 'git_review.py'):
+        for name in ('alerts.py', 'tray.py', 'git_review.py', 'squad.py'):
             for quoted in re.findall(r"say\('([^']+)'", (HERE / name).read_text('utf8')):
-                self.assertIn(quoted, words, name)
+                self.assertIn(quoted.replace('\\n', '\n'), words, name)
 
     def test_lookup_ids_stay_in_english(self):
         # Labels are translated. The ids and values that code compares are not.

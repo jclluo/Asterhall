@@ -2,7 +2,9 @@
 import json
 import queue
 import re
+import shutil
 import subprocess
+import tempfile
 import threading
 import time
 import uuid
@@ -342,3 +344,36 @@ def exchange(job, proc, prompt, agent, flags, timeout=3600, work=True):
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait()
+
+
+def codex_models(binary, env, launch=subprocess.Popen, timeout=20):
+    """The models this Codex account can choose. The app server answers from its own catalogue, without a turn."""
+    folder = tempfile.mkdtemp(prefix='asterhall-check-')
+    proc = launch([str(binary), 'app-server', '--listen', 'stdio://'], cwd=folder, env=env, shell=False, stdin=subprocess.PIPE,
+                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    clock = threading.Timer(timeout, proc.kill)
+    clock.start()
+    try:
+        for request in (dict(id=1, method='initialize', params=dict(clientInfo=dict(name='asterhall', version='1.0.0'), capabilities={})),
+                        dict(method='initialized', params={}), dict(id=2, method='model/list', params={})):
+            proc.stdin.write(json.dumps(request).encode('utf8') + b'\n')
+        proc.stdin.flush()
+        for line in proc.stdout:
+            try:
+                message = json.loads(line)
+            except ValueError:
+                continue
+            if message.get('id') == 2:
+                rows = (message.get('result') or {}).get('data') or []
+                return [dict(id=r['model'], name=str(r.get('displayName') or r['model']),
+                             efforts=[e.get('reasoningEffort') for e in r.get('supportedReasoningEfforts') or []])
+                        for r in rows if isinstance(r.get('model'), str) and not r.get('hidden')]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    finally:
+        clock.cancel()
+        proc.kill()
+        proc.wait()
+        proc.stdout.close()
+        shutil.rmtree(folder, ignore_errors=True)
+    return []

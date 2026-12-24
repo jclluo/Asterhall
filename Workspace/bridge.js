@@ -20,14 +20,15 @@ function ownWords(p){
 const waitingTurn=j=>!!j.relay&&/^Waiting/.test(j.phase||'');
 const feedFor=id=>hub.byThread.get(id)||[];
 function pushStateData(data){
- let squadChanged=false;
+ let squadChanged=false,harnessChange=false;
  if(data.roster){
    if(JSON.stringify(hub.roster)!==JSON.stringify(data.roster)){
      squadChanged=!!hub.roster;hub.roster=data.roster;
      team.splice(0,team.length,...data.roster.map(b=>({...b})));spriteCache.clear();loadPortraits();
      hub.selected=hub.selected.filter(i=>!team[i]?.removed)
    }
-   hub.rosterStamp=data.rosterStamp;hub.models=data.models;hub.efforts=data.efforts;
+   harnessChange=JSON.stringify(hub.harnesses)!==JSON.stringify(data.harnesses);
+   hub.rosterStamp=data.rosterStamp;hub.harnesses=data.harnesses;hub.defaults=data.defaults;
    hub.owner=data.owner;
    $('.account strong').textContent=Array.from(hub.owner)[0];
    $('.account span').firstChild.textContent=hub.owner;
@@ -73,7 +74,7 @@ function pushStateData(data){
    if(!hub.byThread.has(m.thread))hub.byThread.set(m.thread,[]);
    hub.byThread.get(m.thread).push(m);hub.cursor=m.seq;touched.add(m.thread);
  }
- const changed=roomsChanged||agentChange||deskChange||JSON.stringify(hub.jobs)!==JSON.stringify(data.jobs);
+ const changed=roomsChanged||agentChange||harnessChange||deskChange||JSON.stringify(hub.jobs)!==JSON.stringify(data.jobs);
  hub.jobs=data.jobs;
  if(data.alerts)updateNotifications(data.alerts);
  team.forEach((p,i)=>{

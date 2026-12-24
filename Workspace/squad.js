@@ -3,27 +3,21 @@
 const effortName=v=>say(v[0].toUpperCase()+v.slice(1));
 function settingSummary(i) {
  const setting=agentSetting(i)||{};
- return (setting.model||say('Provider default'))+' · '+(setting.effort?effortName(setting.effort):say('Default effort'));
+ return (modelTitle(harnessOf(i),setting.model)||say('Harness default'))+' · '+(setting.effort?effortName(setting.effort):say('Default effort'));
 }
 function showAgent(i){
  const a=hub.agents[i],p=team[i];
  if(p?.removed)return removedAgents();
- if(!a||!hub.models?.[i])return notify(say('Waiting for Asterhall…'));
- const project=activeProject(),scope=project?.team.includes(i)?project:null;
- const selected=agentSetting(i,scope),ids=hub.models[i];
- const option=(id,value,title=id)=>`<option value="${esc(id)}" ${id===value?'selected':''}>${esc(title)}</option>`;
- const custom=selected.model&&!ids.includes(selected.model);
- const current=custom?'custom':selected.model;
- const modelLabel=p.provider==='deepseek'?say('Desktop default'):say('Provider default');
+ if(!a||!harnessOf(i))return notify(say('Waiting for Asterhall…'));
+ const project=activeProject(),scope=project?.team.includes(i)?project:null,h=harnessOf(i);
+ const selected=agentSetting(i,scope);
  dialog(p.name,say`<div class="bio" style="--t:${p.tint}">${avatar(i,true)}<div><h3>${esc(a.engine)}</h3>
- <p>${esc(p.role)} · ${esc(say(p.work))}</p>${btn('editAgent:'+i,say`Edit ${p.name}`,'pen',say('Edit'),'editBot')}</div></div>
+ <p>${esc(p.role)} · ${esc(say(p.work))}</p>${btn('editAgent:'+i,say`Edit ${p.name}`,'pen',say('Edit'),'editBot')}${btn('copyAgent:'+i,say`Duplicate ${p.name}`,'copy',say('Duplicate'),'editBot')}</div></div>
  <div class="checkBar"><span id="agentHealth" role="status"></span><button id="scanNow">Check now</button></div>
- <div class="plugInfo">${esc(say(hub.plugins?.[i]||'Native profile'))} · CLI profile</div>
+ <div class="plugInfo">${h.native?say`${esc(say(hub.plugins?.[i]||'Native profile'))} · CLI profile`:say('Runs through the Agent Client Protocol')}</div>
  <form id="agentOptions" class="agentOptions">
  <div class="settingScope">${scope?say`<span>${icon('layers')} ${esc(scope.title)}</span><label><input id="inheritOptions" type="checkbox" ${scope.settings[i]?'':'checked'}> Use global settings</label>`:say('Global settings')}</div>
- <label>Model<select id="modelChoice">${option('',current,modelLabel)}${ids.map(id=>option(id,current)).join('')}${p.provider==='deepseek'?'':option('custom',current,say('Other model ID…'))}</select></label>
- <label id="customLabel" hidden>Model ID<input id="customModel" maxlength="96" autocomplete="off" value="${custom?esc(selected.model):''}"></label>
- <label>Thinking effort<select id="effortChoice">${option('',selected.effort,say('Provider default'))}${hub.efforts[i].map(v=>option(v,selected.effort,effortName(v))).join('')}</select></label>
+ ${choiceFields(h,selected)}
  <small id="modelHelp"></small>
  <div role="alert" class="issue" id="settingError"></div>
  <div class="bottomButtons"><button type="button" id="resetChoice">Reset</button><button class="primary" type="submit">Save settings</button></div>
@@ -31,46 +25,39 @@ function showAgent(i){
  ${sessionPanel(i)}
  <div class="bottomButtons profileLinks">${btn('find:'+i,say('Find in the hall'),'house',say('Find in the hall'))}${btn('newDM:'+i,say('New direct message'),'message',say('New chat'))}</div>`);
  bindSessions();
- const form=$('#agentOptions'),model=$('#modelChoice'),effort=$('#effortChoice'),other=$('#customModel');
- const inherit=$('#inheritOptions');
+ const form=$('#agentOptions'),inherit=$('#inheritOptions');
  const health=$('#agentHealth'),scan=$('#scanNow'),issue=$('#settingError');
  function update(){
    const a=hub.agents[i];
-   health.textContent=a.installed?say`Connected · ${a.version}`:say('Unavailable · Rechecking automatically');
+   health.textContent=a.installed?(a.version?say`Connected · ${a.version}`:say('Found on this PC')):say('Unavailable · Rechecking automatically');
    health.classList.toggle('online',a.installed)
  }
  form.refreshHealth=update;update();
+ // The check also asks the harness which models it offers.
  scan.onclick=async()=>{
    scan.disabled=true;scan.textContent=say('Checking…');
    try{
-     const data=await api('rescan',{});
-     hub.agents=data.agents;
-     team.forEach((p,n)=>p.state=!hub.agents[n].installed?say('Unavailable'):p.working?say('Working'):hub.jobs.some(j=>j.agent===n)?say('Next in line'):say('Idle'));
-     update();drawCards();
-   }catch{health.textContent=say('Check failed. Retrying automatically.')}
+     const {harness}=await squadApi('check',{id:p.provider});
+     await refreshHub();
+     if(!form.isConnected)return;
+     showAgent(i);
+     if(!harness.ok)notify(say(harness.note));
+     else notify(harness.models.length?say`${esc(p.engine)} offers ${harness.models.length} models.`:say`${esc(p.engine)} is connected.`)
+   }catch(err){health.textContent=err.message}
    finally{scan.disabled=false;scan.textContent=say('Check now')}
  };
- function sync(){
-   $('#customLabel').hidden=model.value!=='custom';other.required=model.value==='custom';
-   for(const o of effort.options){
-     o.disabled=p.provider==='codex'&&((model.value==='gpt-5.5'&&['max','ultra'].includes(o.value))||(model.value.includes('luna')&&o.value==='ultra'));
-     if(o.disabled&&o.selected)effort.value=''
-   }
-   $('#modelHelp').textContent=(scope?say('Applies to future runs in this project. '):say('Applies to future Asterhall runs. '))+(p.provider==='deepseek'&&!model.value&&effort.value?say('An effort override uses deepseek-flash.'):say('Availability depends on your provider and account.'));
- }
- model.onchange=effort.onchange=other.oninput=()=>{if(inherit)inherit.checked=false;sync()};sync();
- if(inherit)inherit.onchange=()=>{
-  const choice=inherit.checked?hub.settings[i]:selected;
-  model.value=choice.model&&!ids.includes(choice.model)?'custom':choice.model;
-  other.value=model.value==='custom'?choice.model:'';effort.value=choice.effort;sync();
+ const note=()=>{
+   const value=choice.value();
+   $('#modelHelp').textContent=[scope?say('Applies to future runs in this project.'):say('Applies to future Asterhall runs.'),
+    h.id==='deepseek'&&!value.model&&value.effort?say('An effort override uses deepseek-flash.'):say('Availability depends on your account.'),readOnlyNote(h)].filter(Boolean).join(' ')
  };
- $('#resetChoice').onclick=()=>{if(inherit)inherit.checked=false;model.value=p.provider==='claude'?'opus':'';effort.value=['codex','claude'].includes(p.provider)?'high':'';other.value='';sync()};
+ const choice=bindChoice(form,h,()=>{if(inherit)inherit.checked=false;note()});note();
+ if(inherit)inherit.onchange=()=>{choice.set(inherit.checked?hub.settings[i]:selected);note()};
+ $('#resetChoice').onclick=()=>{if(inherit)inherit.checked=false;choice.set(hub.defaults[i]);note()};
  form.onsubmit=async e=>{
    e.preventDefault();const submit=form.querySelector('.primary');submit.disabled=true;
    try{
-    const setting={model:model.value==='custom'?other.value.trim():model.value,effort:effort.value};
-    if(model.value==='custom'&&!setting.model)throw Error(say('Enter a model ID.'));
-    const saved=await api('settings',{agent:i,setting,project:scope?.id,inherit:!!inherit?.checked});
+    const saved=await api('settings',{agent:i,setting:choice.value(),project:scope?.id,inherit:!!inherit?.checked});
     if(saved.projects)hub.projects=saved.projects;else hub.settings[i]=saved.setting;
     drawCards();if(projectPage)projectBoard();if(!isHome)drawRouting();
     if(form.isConnected){modal.close();notify(p.name+' · '+settingSummary(i))}
@@ -124,7 +111,7 @@ async function compareChange(id,index){
  }catch(err){list.textContent=err.message}
 }
 
-// --- Membership. An agent's ID and provider are permanent. Its name is a label that can change.
+// --- Membership. An agent's ID and harness are permanent. Its name is a label that can change.
 const tints=['#ffbb86','#f2a7c3','#e5a3ee','#c6bcff','#89d4fa','#84d8c8','#a9d98a','#f0d27a','#c9c4b8'];
 async function changeSquad(args){
  const result=await api('squad',args);
@@ -132,21 +119,25 @@ async function changeSquad(args){
  await refreshHub();
  return result
 }
-async function editAgent(i=null){
- const p=i==null?null:team[i],project=activeProject();
- let providers=[],former=[...(p?.former||[])];
- if(!p)try{providers=(await api('squad',{do:'providers'})).providers}catch(err){return notify(err.message)}
+async function editAgent(i=null,{like=null,harness=''}={}){
+ const p=i==null?null:team[i],project=activeProject(),twin=team[like];
+ let list=[],former=[...(p?.former||[])];
+ if(!p)try{list=(await squadApi('harnesses')).harnesses}catch(err){return notify(err.message)}
  const used=squadSlots().map(n=>team[n].tint.toLowerCase());
  let tint=p?.tint||tints.find(c=>!used.includes(c))||tints[0];
- const first=providers.find(x=>x.installed)?.id;
- dialog(p?say`Edit ${p.name}`:say('Add an agent'),say`<form id="agentForm" class="catalogForm">
+ let chosen=harness||twin?.provider||(list.find(x=>x.installed)||list[0])?.id;
+ const names_=new Set(team.flatMap(b=>[b.name,...(b.former||[])])),again=twin&&[2,3,4,5,6,7,8,9,10,11,12,13].map(n=>twin.name.replace(/ \d+$/,'').slice(0,21)+' '+n).find(n=>!names_.has(n));
+ const joined=x=>twin?x.team.includes(like):x===project;
+ dialog(p?say`Edit ${p.name}`:twin?say`Duplicate ${twin.name}`:say('Add an agent'),say`<form id="agentForm" class="catalogForm">
   <div class="agentLook"><canvas width="112" height="120" aria-hidden="true"></canvas><div>
-   <label>Name<input id="agentName" required maxlength="24" autocomplete="off" value="${esc(p?.name||'')}"></label>
+   <label>Name<input id="agentName" required maxlength="24" autocomplete="off" value="${esc(p?.name||again||'')}"></label>
    <div class="field"><span>Color</span><div class="tints" role="group" aria-label="Color">${tints.map(c=>`<button type="button" data-tint="${c}" style="--t:${c}" aria-label="${c}"></button>`).join('')}<input type="color" id="agentTint" aria-label="Other color" title="Other color"></div></div></div></div>
-  <label>Role<input id="agentRole" required maxlength="80" autocomplete="off" value="${esc(p?.role||'')}" placeholder="What this agent is best at"></label>
-  ${p?`<small>${esc(p.engine)} · ${esc(p.id)}</small>`:say`<label>Provider<select id="agentProvider">${providers.map(x=>`<option value="${x.id}" ${x.id===first?'selected':''}>${esc(x.name)}${x.installed?'':say(' · Not found on this PC')}</option>`).join('')}</select></label>
-  <small>Several agents can share one provider. The provider stays with the agent.</small>
-  ${hub.projects.length?say`<fieldset><legend>Project access</legend>${hub.projects.map(x=>`<label><span>${esc(x.title)}</span><input type="checkbox" name="projects" value="${x.id}" ${x===project?'checked':''}></label>`).join('')}</fieldset>`:''}`}
+  <label>Role<input id="agentRole" required maxlength="80" autocomplete="off" value="${esc((p||twin)?.role||'')}" placeholder="What this agent is best at"></label>
+  ${p?`<small>${esc(p.engine)} · ${esc(p.id)}</small>`:say`<label>Harness<select id="agentHarness"></select></label>
+  <div class="checkBar harnessBar"><span role="status"></span><button type="button">Check now</button></div>
+  <div class="choicePair"></div>
+  <small>${twin?say('The new agent works the same way, with its own name, chats and memory.'):say('Several agents can share a harness. The harness stays with the agent, the model can change at any time.')}</small>
+  ${hub.projects.length?say`<fieldset><legend>Project access</legend>${hub.projects.map(x=>`<label><span>${esc(x.title)}</span><input type="checkbox" name="projects" value="${x.id}" ${joined(x)?'checked':''}></label>`).join('')}</fieldset>`:''}`}
   <div class="formerNames"></div>
   <div role="alert" class="issue"></div>
   <div class="bottomButtons">${p?btn('removeAgent:'+i,say`Remove ${p.name}`,'trash',say('Remove from squad'),'quietDanger'):''}<span class="spacer"></span><button class="primary" type="submit">${p?say('Save changes'):say('Add to squad')}</button></div></form>`);
@@ -165,27 +156,53 @@ async function editAgent(i=null){
   const b=e.target.closest('[data-tint],[data-forget]');if(!b)return;
   if(b.dataset.tint){tint=b.dataset.tint;look()}else{former=former.filter(x=>x!==b.dataset.forget);names()}
  });
- other.oninput=()=>{tint=other.value;look()};name.oninput=names;look();names();name.focus();
+ other.oninput=()=>{tint=other.value;look()};name.oninput=names;look();names();name.focus();if(twin)name.select();
+ let choice=null;
+ if(!p){
+  const pick=$('#agentHarness'),bar=form.querySelector('.harnessBar'),state=bar.firstElementChild,again=bar.lastElementChild,pair=form.querySelector('.choicePair'),submit=form.querySelector('.primary');
+  const now=()=>list.find(x=>x.id===chosen);
+  const options=()=>{
+   const row=h=>`<option value="${esc(h.id)}" ${h.id===chosen?'selected':''}>${esc(h.name)}</option>`,here=list.filter(h=>h.installed),away=list.filter(h=>!h.installed);
+   pick.innerHTML=say`<optgroup label="On this PC">${here.map(row).join('')}</optgroup><optgroup label="Not found on this PC">${away.map(row).join('')}</optgroup><option value="+">Another harness…</option>`
+  };
+  const draw=(setting={model:'',effort:''})=>{
+   const h=now(),[tone,text]=harnessState(h),note=readOnlyNote(h);
+   state.className=tone==='good'?'online':tone;state.innerHTML=text+(!h.installed&&h.site?` · <a href="${esc(h.site)}" target="_blank" rel="noreferrer">${say('How to install')}</a>`:'')+(note?`<small>${note}</small>`:'');
+   pair.innerHTML=choiceFields(h,setting);choice=bindChoice(pair,h);submit.disabled=!h.installed
+  };
+  const check=async()=>{
+   const id=chosen,setting=choice.value();again.disabled=true;state.className='';state.textContent=say('Connecting…');
+   try{
+    const {harness}=await squadApi('check',{id});list=list.map(h=>h.id===id?harness:h);
+    if(form.isConnected&&chosen===id){options();draw(harness.models.some(m=>m.id===setting.model)||harness.native?setting:harness.usual)}
+   }catch(err){if(form.isConnected&&chosen===id)state.textContent=err.message}
+   finally{again.disabled=false}
+  };
+  // A harness that was never opened is asked for its models once. No prompt is sent.
+  const enter=setting=>{draw(setting);if(now().installed&&!now().native&&!now().checked)check()};
+  pick.onchange=()=>{if(pick.value==='+')return harnessForm();chosen=pick.value;enter(now().usual)};
+  again.onclick=check;options();enter(twin?agentSetting(like,null):now().usual)
+ }
  form.onsubmit=async e=>{
   e.preventDefault();const submit=form.querySelector('.primary');submit.disabled=true;issue.textContent='';
   const base={name:name.value.trim(),role:$('#agentRole').value.trim(),tint};
   try{
    const saved=await changeSquad(p?{do:'edit',agent:i,...base,forget:(p.former||[]).filter(x=>!former.includes(x))}
-    :{do:'add',...base,provider:$('#agentProvider').value,projects:new FormData(form).getAll('projects')});
+    :{do:'add',...base,provider:chosen,...choice.value(),...(twin?{like}:{}),projects:new FormData(form).getAll('projects')});
    if(!form.isConnected)return;
    if(p){modal.close();notify(base.name===p.name?say('Changes saved.'):say`${p.name} is now ${base.name}. The team knows both names.`)}
-   else{showAgent(saved.agent);notify(say`${base.name} joined the squad.`)}
+   else{await squadRoom(saved.agent);notify(say`${base.name} joined the squad.`)}
   }catch(err){issue.textContent=err.message}
   finally{submit.disabled=false}
  }
 }
-function removeAgent(i){
+function removeAgent(i,room){
  const p=team[i];
  dialog(say`Remove ${p.name}?`,say`<p>${esc(p.name)} stops taking turns and leaves the hall, the pickers and every project team. Messages, chats and files stay where they are. You can bring ${esc(p.name)} back at any time.</p>
- <div role="alert" class="issue"></div><div class="bottomButtons">${btn('dismiss',say('Cancel'),'',say('Cancel'))}<button id="confirmRemove" class="danger">Remove from squad</button></div>`);
+ <div role="alert" class="issue"></div><div class="bottomButtons">${btn(room?'squadRoom':'dismiss',say('Cancel'),'',say('Cancel'))}<button id="confirmRemove" class="danger">Remove from squad</button></div>`);
  $('#confirmRemove').onclick=async e=>{
   const b=e.currentTarget,issue=modal.querySelector('.issue');b.disabled=true;
-  try{await changeSquad({do:'remove',agent:i});modal.close();notify(say`${p.name} was removed. Its history stays.`)}
+  try{await changeSquad({do:'remove',agent:i});room?await squadRoom():modal.close();notify(say`${p.name} was removed. Its history stays.`)}
   catch(err){issue.textContent=err.message;b.disabled=false}
  }
 }
@@ -200,4 +217,4 @@ function removedAgents(){
   catch(err){form.querySelector('.issue').textContent=err.message;form.querySelector('.newName').hidden=false;field.focus();b.disabled=false}
  })
 }
-Object.assign(commands,{addAgent:()=>editAgent(),editAgent:i=>editAgent(+i),removeAgent:i=>removeAgent(+i),removedAgents});
+Object.assign(commands,{addAgent:harness=>editAgent(null,{harness}),editAgent:i=>editAgent(+i),removeAgent:(i,room)=>removeAgent(+i,room),removedAgents});

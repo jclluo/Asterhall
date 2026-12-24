@@ -88,6 +88,14 @@ FILES = {
     'captions.json': '{\n  "bell": "The harbour bell rings twice",\n  "gate": "The gate closes",\n  "horn": "The ferry sounds its horn"\n}\n',
 }
 
+# What two more harnesses would answer to a connection check.
+OFFERS = {
+    'opencode': dict(models=[dict(id=f'{maker}/{model}', name=name) for maker, model, name in (
+        ('anthropic', 'claude-sonnet-5-6', 'Claude Sonnet 5.6'), ('openai', 'gpt-6.2-sol', 'GPT-6.2 Sol'),
+        ('google', 'gemini-4-argon', 'Gemini 4 Argon'))], efforts=['low', 'medium', 'high']),
+    'gemini': dict(models=[dict(id='gemini-4-argon', name='Gemini 4 Argon'), dict(id='gemini-4-neon', name='Gemini 4 Neon')]),
+}
+
 
 class Script:
     """Stands in for the provider CLIs."""
@@ -173,12 +181,16 @@ def translate():
 
 
 def serve(port, static, chosen):
+    import acp
     import asterhall
     import alerts
     import collab
     import discovery
+    import harnesses
     import language
     import sessions
+    import squad
+    import work_tools
     if chosen == 'zh':
         translate()
     language.load(collab.DATA)
@@ -186,9 +198,16 @@ def serve(port, static, chosen):
     script = Script(collab, sessions)
     collab.Job.attempt = lambda job, prompt, work, flags: script.attempt(job, prompt, work, flags)
     collab.LAUNCH = None                       # Any real launch would fail loudly.
-    collab.availability = lambda force=False: [
-        dict(installed=True, version='demo', engine=collab.ENGINES[i], name=name) for i, name in enumerate(collab.NAMES)]
+    # The built-in harnesses and a few others count as installed. A connection check answers from this table.
+    here = {'codex', 'antigravity', 'claude', 'deepseek', *OFFERS}
     discovery.scan = lambda force=False: [dict(installed=True, version='demo')] * 4
+    discovery.entry = lambda p: dict(name=harnesses.name(p), engine=harnesses.name(p), version='demo',
+                                     installed=harnesses.KEYS[p] in here or bool(harnesses.spec(p).get('own')))
+    discovery.program = lambda *args: Path(sys.executable)
+    acp.check = lambda p, **options: dict(dict(ok=True, note='', version='demo', models=[], efforts=[], readOnly=True, resumes=True),
+                                          **OFFERS.get(harnesses.KEYS[p], {}))
+    work_tools.codex_models = lambda *args: []
+    squad.consent = lambda name, command: True
     asterhall.ROOT = static
     alerts.start = lambda *args: None          # The inbox works, Windows shows nothing.
     alerts.inbox = alerts.Inbox(collab.DATA, port)

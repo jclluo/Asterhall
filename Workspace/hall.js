@@ -23,6 +23,14 @@ const manor=(()=>{
   if(j.wave)return 'post';
   return j.mode==='work'?'workshop':'council'
  };
+ // Five can rest in the salon side by side. In a larger squad the next ones visit quiet rooms, so names stay readable.
+ const standing=()=>{
+  const spots={},rest=[];
+  for(const i of squadSlots()){const key=roomOf(i);key==='salon'?rest.push(i):spots[i]=key}
+  const busy=Object.values(spots),quiet=['observatory','observatory','archive','archive','post','post','gate'].filter(key=>!busy.includes(key));
+  rest.forEach((i,n)=>spots[i]=n<5?'salon':quiet[n-5]||'salon');
+  return spots
+ };
  const threadProject=id=>hub.rooms.find(t=>t.id===id)?.project;
  function totals(){
   const p=scope(),rows=Object.entries(hub.pulse||{}).filter(([key])=>p?key===p.id:projectById(key)||key==='Workbench').map(x=>x[1]);
@@ -100,12 +108,13 @@ const manor=(()=>{
  // Give every agent a spot in its room, then walk there.
  function place(jump=false){
   if(actors.length!==team.length){actors=team.map((_,i)=>({i,room:null,x:0,y:0,path:[],size:HEIGHT}));jump=true}
-  const groups={};squadSlots().forEach(i=>(groups[roomOf(i)]||=[]).push(i));
+  const groups={},spots=standing();squadSlots().forEach(i=>(groups[spots[i]]||=[]).push(i));
   for(const [key,group] of Object.entries(groups)){
    const r=palace.rooms[key],[a,b]=r.span,gap=Math.min(122,(b-a)/Math.max(1,group.length-1)),size=HEIGHT*Math.min(1,Math.max(.56,gap/84));
    group.forEach((i,n)=>{
-    const actor=actors[i],spot={x:(a+b)/2+(n-(group.length-1)/2)*gap,y:r.floor-3};
-    actor.size=size;actor.gap=group.length>1?gap:0;
+    // The observatory keeps its middle free for the sign.
+    const wide=key==='observatory',actor=actors[i],spot={x:wide?n?b:a:(a+b)/2+(n-(group.length-1)/2)*gap,y:r.floor-3};
+    actor.size=size;actor.gap=group.length>1&&!wide?gap:0;
     if(jump||paused||!actor.room){Object.assign(actor,spot,{room:key,path:[]});return}
     const end=actor.path.at(-1)||actor;
     if(actor.room===key&&Math.abs(end.x-spot.x)<1)return;
@@ -194,7 +203,7 @@ const manor=(()=>{
   const full=s.used&&s.size?Math.min(1,s.used/s.size):null;
   return `<i class="candle ${full>=(hub.sessions?.full||.65)?'low':''}" style="--left:${full==null?.8:1-full}" title="${full==null?say('Session open'):say`Session ${Math.round(full*100)}% full`}"></i>`
  };
- function hero(i){const b=team[i];return say`<button class="hero" data-map="agent${i}" style="--t:${b.tint}" aria-label="${esc(b.name)}, ${esc(b.state)}, in the ${palace.rooms[roomOf(i)].name}"><span>${dot(i)}<b>${esc(b.name)}</b>${candle(sessionOf(i))}</span></button>`}
+ function hero(i){const b=team[i];return say`<button class="hero" data-map="agent${i}" style="--t:${b.tint}" aria-label="${esc(b.name)}, ${esc(b.state)}, in the ${palace.rooms[standing()[i]].name}"><span>${dot(i)}<b>${esc(b.name)}</b>${candle(sessionOf(i))}</span></button>`}
  function render(){
   setSky(choice);home.dataset.sky=sky;home.classList.toggle('inRoom',view==='salon');
   if(view==='salon')return renderSalon();
@@ -228,7 +237,7 @@ const manor=(()=>{
   home.querySelectorAll('.hallStage .hero').forEach(el=>{
    const i=+el.dataset.map.slice(5),next=hero(i).replace(/^<button[^>]*>|<\/button>$/g,'');
    if(el.dataset.mark!==next){el.innerHTML=next;el.dataset.mark=next}
-   el.setAttribute('aria-label',say`${team[i].name}, ${team[i].state}, in the ${palace.rooms[roomOf(i)].name}`)
+   el.setAttribute('aria-label',say`${team[i].name}, ${team[i].state}, in the ${palace.rooms[standing()[i]].name}`)
   });
   watchMail();place();
   // Keep a half-written answer on screen.
@@ -239,7 +248,7 @@ const manor=(()=>{
   const box=home.querySelector('.hallSheet');if(!box)return;
   sheet=key;agent=key.startsWith('agent')?+key.slice(5):-1;
   if(agent>=0&&(!team[agent]||team[agent].removed))return closeSheet();
-  const room=agent<0?palace.rooms[key]:palace.rooms[roomOf(agent)];
+  const room=agent<0?palace.rooms[key]:palace.rooms[standing()[agent]];
   box.classList.toggle('left',room.col==='R');
   const body=agent<0?roomSheet(key,scope()):agentSheet(agent,scope());
   const top=box.scrollTop;

@@ -2,6 +2,7 @@
 import time
 import uuid
 
+import harnesses
 import profiles
 
 POLICIES = ('auto', 'continue', 'fresh', 'clean')
@@ -111,7 +112,7 @@ def choose(db, thread, agent, cwd, model='', policy=None):
         order by last desc, rowid desc limit 1""", (thread, agent)).fetchone()
     if not row:
         return seat(why='First session here')
-    if row['provider'] != profiles.provider(agent) or row['cwd'].casefold() != str(cwd).casefold():
+    if row['provider'] != harnesses.mark(profiles.provider(agent)) or row['cwd'].casefold() != str(cwd).casefold():
         return seat(why='The project folder changed')
     if policy == 'auto':
         if row['model'] != (model or ''):
@@ -136,7 +137,7 @@ def record(db, seat, temporary=False):
         values(?,?,?,?,?,?,?,?,1,?,?,?,?,?,?) on conflict(id) do update set native=excluded.native,
         stage=excluded.stage,turns=turns+1,model=excluded.model,used=coalesce(excluded.used,used),
         size=coalesce(excluded.size,size),seen=max(seen,excluded.seen),last=excluded.last""",
-               (seat.key, seat.thread, seat.agent, profiles.provider(seat.agent), seat.native, seat.cwd, seat.model, stage,
+               (seat.key, seat.thread, seat.agent, harnesses.mark(profiles.provider(seat.agent)), seat.native, seat.cwd, seat.model, stage,
                 seat.used, seat.size, seat.reached, seat.why, now(), now()))
 
 

@@ -4,7 +4,7 @@ These steps are for a coding agent whose user asked for Asterhall. People can ru
 
 The user's request to install covers steps 1 to 4: a temporary copy of this repository, one new folder, one local service, and the Asterhall skills in your own skill folder. Ask before anything else, such as installing Python. If your sandbox blocks a step, use your normal permission prompt.
 
-**What it needs:** Windows, Python 3.10 or newer as `python` on PATH, and Chrome or Edge. Asterhall uses the agents already installed and signed in on this PC: Codex, Claude Code, Antigravity, or DeepSeek Harness. Setup sends no prompts and uses no provider quota.
+**What it needs:** Windows, Python 3.10 or newer as `python` on PATH, and Chrome or Edge. Asterhall uses the harnesses already installed and signed in on this PC: Codex, Claude Code, Antigravity, DeepSeek Harness, and any harness that speaks the Agent Client Protocol (ACP), such as OpenCode or Gemini CLI. Setup sends no prompts and uses no provider quota.
 
 ## 1. Get the code
 
@@ -27,14 +27,15 @@ $source = Join-Path $source "Asterhall-main"
 python -B "$source\Workspace\setup_asterhall.py" setup
 ```
 
-This finds the installed providers, creates one agent for each, picks a free local port, installs to `Asterhall` in the user folder, opens the app, and checks that it answers. It prints JSON with the address, folder, agents, and missing providers.
+This finds the installed harnesses, creates one agent on each, picks a free local port, installs to `Asterhall` in the user folder, opens the app, and checks that it answers. It prints JSON with the address, folder, agents, and what is missing.
 
 Only if the user asked for something specific:
 
 | Wish | Add |
 | --- | --- |
 | Another folder | `--destination "D:\Asterhall"` |
-| Certain agents or names | `--agents "codex:Mason,claude:Iris,claude:Theo"` |
+| Certain agents, names, or models | `--agents "codex:Mason:gpt-6.3-astra,codex:Ada:gpt-6-sol,opencode:Theo"`. The name and model are optional. |
+| A harness that is not in the list | `--harness "My Agent=my-agent --acp"`. Use the command the user gave you or the one in its official documentation. |
 | Roles, colors, working notes | `--config team.json`, based on [examples/team.json](examples/team.json) |
 | A fixed port | `--port 41900` |
 
@@ -48,7 +49,7 @@ Save them for yourself, so later sessions can work with Asterhall. Use the `dest
 python -B "$source\Workspace\setup_asterhall.py" skills --destination "<destination>" --for claude
 ```
 
-`--for` takes `codex`, `claude`, `antigravity`, or `deepseek`. For any other agent, pass its personal skill folder with `--folder`. Only save skills for the agent the user is talking to, unless they ask for more.
+`--for` takes `codex`, `claude`, `antigravity`, or `deepseek`. For any other harness, pass its personal skill folder with `--folder`. Only save skills for the agent the user is talking to, unless they ask for more.
 
 | Skill | Use |
 | --- | --- |
@@ -61,9 +62,10 @@ python -B "$source\Workspace\setup_asterhall.py" skills --destination "<destinat
 Remove the temporary copy in `$source`. Then tell the user, in a few lines:
 
 - The address, the folder, and that `Start Asterhall.bat` opens it next time.
-- Which agents are ready, and which providers are missing or not signed in. Signing in is up to the user.
+- Which agents are ready, and which harnesses are missing or not signed in. Signing in is up to the user.
+- That more harnesses, and more agents on one harness with other models, can be added under **Manage squad**.
 - Which skills were saved and where.
-- That agents can be added, renamed, and removed under **Squad**, and the look changed under **Themes**.
+- That agents can also be renamed, duplicated, and removed there, and the look changed under **Themes**.
 
 ## Update an installation
 

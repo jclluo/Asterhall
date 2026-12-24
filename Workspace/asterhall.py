@@ -22,7 +22,7 @@ HOST = "127.0.0.1"
 APP = "asterhall-local-workspace-1"
 FILES = {"index.html": "text/html", "ui.css": "text/css", "projects.css": "text/css", "references.css": "text/css",
          "hall.css": "text/css", "desk.css": "text/css", "themes.css": "text/css"}
-FILES.update(dict.fromkeys(["language.js", "phrases.js", "app.js", "squad.js", "peer.js", "projects.js", "worlds.js", "icons.js", "themes.js", "sprites.js", "palace.js", "salon.js",
+FILES.update(dict.fromkeys(["language.js", "phrases.js", "app.js", "squad.js", "harnesses.js", "peer.js", "projects.js", "worlds.js", "icons.js", "themes.js", "sprites.js", "palace.js", "salon.js",
                             "hall.js", "desk.js", "briefing.js", "references.js", "run_files.js", "bridge.js", "attachments.js", "voice.js", "capture.js"], "text/javascript"))
 inference = threading.Lock()
 model = None

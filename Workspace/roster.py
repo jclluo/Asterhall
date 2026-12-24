@@ -6,10 +6,11 @@ import re
 import unicodedata
 import uuid
 
-PROVIDERS = ('codex', 'antigravity', 'claude', 'deepseek')
+import harnesses
+
 SPRITES = ('bot',)
 FIELDS = {'id', 'name', 'alias', 'role', 'provider', 'sprite', 'tint', 'hair',
-          'eyes', 'look', 'trait', 'work', 'idle', 'former', 'removed'}
+          'eyes', 'look', 'trait', 'work', 'idle', 'former', 'removed', 'model', 'effort'}
 MOST = 12          # Active bots the hall and the cards can show comfortably.
 EARLIER = 8        # Former names kept per bot.
 # Words with a fixed meaning in team lines, and references such as Q3 or T12.
@@ -27,6 +28,13 @@ def label(value, field, limit=32):
 def color(value):
     if not isinstance(value, str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', value):
         raise ValueError('Colors must be #RRGGBB.')
+    return value
+
+
+def setting(value, field):
+    """A model or effort as the harness spells it. Harnesses choose these themselves, so only the shape is checked."""
+    if not isinstance(value, str) or len(value) > 200 or value != value.strip() or not value.isprintable():
+        raise ValueError(f'Enter a valid {field}.')
     return value
 
 
@@ -56,8 +64,8 @@ def validate(config):
         if not isinstance(key, str) or not re.fullmatch(r'[a-z][a-z0-9_-]{0,31}', key):
             raise ValueError('Specify a short lowercase bot ID beginning with a letter.')
         row = {'sprite': 'bot', **row}
-        if row.get('provider') not in PROVIDERS or row.get('sprite') not in SPRITES:
-            raise ValueError(f'Choose a supported provider and sprite for {key}.')
+        if not harnesses.is_id(row.get('provider')) or row.get('sprite') not in SPRITES:
+            raise ValueError(f'Choose a supported harness and sprite for {key}.')
         name = label(row.get('name'), 'name', 24)
         alias = label(row.get('alias', key), 'alias')
         former = row.get('former', [])
@@ -78,6 +86,9 @@ def validate(config):
         for field in ('work','idle','look','trait'):
             if field in row:
                 label(row[field], field, 240)
+        for field in ('model', 'effort'):
+            if field in row:
+                setting(row[field], field)
         bot.setdefault('work', 'Follow the current assignment.')
         bots.append(bot)
     if all(b.get('removed') for b in bots):
@@ -87,6 +98,14 @@ def validate(config):
 
 def read(path):
     return validate(json.loads(Path(path).read_text(encoding='utf-8-sig')))
+
+
+def require_known(config):
+    """A new team only uses harnesses Asterhall can start. An installed team may outlive a definition."""
+    for bot in config['bots']:
+        if not harnesses.known(bot['provider']):
+            raise ValueError(f"Unknown harness “{bot['provider']}” for {bot['name']}. Use one from the list or add its command.")
+    return config
 
 
 def write(path, config):
@@ -144,10 +163,15 @@ def revise(config, args):
         raise ValueError(f'A squad can have up to {MOST} agents. Remove one first.')
     if action == 'add':
         name, provider = naming(config, args.get('name')), args.get('provider')
-        if provider not in PROVIDERS:
-            raise ValueError('Choose a provider.')
-        bots.append(dict(id=identify(config, name, provider), name=name, role=args.get('role'), provider=provider,
-                         tint=args.get('tint'), **({'work': args['work']} if args.get('work') else {})))
+        if not harnesses.known(provider):
+            raise ValueError('Choose a harness.')
+        like = args.get('like')
+        if like is not None and (type(like) != int or not 0 <= like < len(bots)):
+            raise ValueError('Select an agent.')
+        # A duplicate takes over how the agent works. Name, color and history are its own.
+        given = {k: bots[like][k] for k in ('work', 'trait', 'look', 'idle') if like is not None and k in bots[like]}
+        given.update({k: args[k] for k in ('work', 'model', 'effort') if args.get(k)})
+        bots.append(dict(given, id=identify(config, name, provider), name=name, role=args.get('role'), provider=provider, tint=args.get('tint')))
         slot = len(bots) - 1
     elif action == 'edit':
         bot = bots[slot]

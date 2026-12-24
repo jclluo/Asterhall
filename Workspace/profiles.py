@@ -2,7 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
-import discovery
+import harnesses
 import roster
 
 ROOT = Path(__file__).resolve().parent
@@ -27,8 +27,9 @@ def provider(slot):
     return PROVIDERS[slot]
 
 
-def per_bot(values):
-    return [values[i] for i in PROVIDERS]
+def per_bot(value):
+    """One value per slot, from a function of its harness."""
+    return [value(i) for i in PROVIDERS]
 
 
 def portrait(bot_id):
@@ -56,8 +57,8 @@ def load(config):
     """Apply a validated roster to the running service."""
     global definition, STAMP
     definition, bots = config, config['bots']
-    PROVIDERS[:] = [roster.PROVIDERS.index(b['provider']) for b in bots]
-    ENGINES[:] = per_bot(discovery.ENGINES)
+    PROVIDERS[:] = [harnesses.index(b['provider']) for b in bots]
+    ENGINES[:] = per_bot(harnesses.name)
     IDS[:] = [b['id'] for b in bots]
     ROLES[:] = [b['role'] for b in bots]
     BOTS[:] = bots
@@ -66,7 +67,7 @@ def load(config):
     SLOTS[:] = range(len(bots))
     ACTIVE[:] = [i for i, b in enumerate(bots) if not b.get('removed')]
     NAMES[:] = [b['name'] for b in bots]
-    STAMP = hashlib.sha256(json.dumps(PUBLIC, sort_keys=True).encode()).hexdigest()[:12]
+    STAMP = hashlib.sha256((json.dumps(PUBLIC, sort_keys=True) + harnesses.stamp()).encode()).hexdigest()[:12]
 
 
 def called(slot):

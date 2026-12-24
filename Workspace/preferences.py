@@ -1,5 +1,6 @@
 """Per-run CLI choices. Never persist options in a provider's own profile."""
 import json
+import harnesses
 import profiles
 import re
 import os
@@ -14,26 +15,52 @@ EFFORTS = (
     ('off','low','high','max'),
 )
 MODELS = (
-    ['gpt-6.3-astra','gpt-6.2-sol','gpt-6.2-astra','gpt-6.1-terra','gpt-6-astra','gpt-6-sol','gpt-6-luna','gpt-5.5'],
+    ['gpt-6.3-astra','gpt-6.2-astra','gpt-6.2-sol','gpt-6.1-terra','gpt-6.1-sol','gpt-6-astra','gpt-6-sol','gpt-6-luna','gpt-5.6-luna'],
     ['gemini-4-argon-medium','gemini-4-argon-high','gemini-4-argon-low','gemini-4-neon','gemini-3.7-flash-high'],
     ['opus','sonnet','haiku'],
     ['deepseek-flash','deepseek-v4-pro'],
 )
 DEFAULTS = (('','high'),('',''),('opus','high'),('',''))
+
+def models(p):
+    """What a harness offers: the list from its last connection check, or the one that ships with Asterhall."""
+    found=[m['id'] for m in harnesses.seen(p).get('models') or []]
+    return found or (list(MODELS[p]) if harnesses.is_native(p) else [])
+
+def efforts(p):
+    return list(EFFORTS[p]) if harnesses.is_native(p) else list(harnesses.seen(p).get('efforts') or [])
+
+def limits(p):
+    """The efforts of single models, where they are known."""
+    if p!=0:return {} if harnesses.is_native(p) else harnesses.seen(p).get('limits') or {}
+    found=harnesses.seen(p).get('limits')
+    if found:return found
+    short=[e for e in EFFORTS[0] if e!='ultra']
+    return {**{m:short for m in MODELS[0] if 'luna' in m},'gpt-5.5':short[:-1]}
+
 def default(i):
-    i=profiles.provider(i)
-    return dict(model=DEFAULTS[i][0],effort=DEFAULTS[i][1])
+    """The model an agent was added with, or the usual choice for its harness."""
+    p,bot=profiles.provider(i),profiles.BOTS[i]
+    usual=DEFAULTS[p] if harnesses.is_native(p) else ('','')
+    if 'model' in bot or 'effort' in bot:return dict(model=bot.get('model',''),effort=bot.get('effort',''))
+    return dict(model=usual[0],effort=usual[1])
 
 def validate(i,settings):
     if type(i)!=int or i not in profiles.SLOTS or not isinstance(settings,dict):
         raise ValueError('Select an agent.')
-    i=profiles.provider(i)
+    return checked(profiles.provider(i),settings)
+
+def checked(i,settings):
     model, effort = settings.get('model'), settings.get('effort')
+    if not harnesses.is_native(i):
+        # The harness confirms both before a prompt is sent.
+        import roster
+        return dict(model=roster.setting(model,'model ID'),effort=roster.setting(effort,'thinking effort'))
     if not isinstance(model,str) or (model and not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.:+-]{0,95}',model)):
         raise ValueError('Enter a model ID without spaces or flags.')
     if effort!='' and effort not in EFFORTS[i]:
         raise ValueError('Select an available thinking effort.')
-    if i==0 and ((model=='gpt-5.5' and effort in ('max','ultra')) or ('luna' in model and effort=='ultra')):
+    if effort and model in limits(i) and effort not in limits(i)[model]:
         raise ValueError('This model does not offer that effort.')
     if i==3 and model and model not in MODELS[i]:
         raise ValueError('Choose a model supported by this Desktop version.')
@@ -72,16 +99,21 @@ def memory_plugin():
     except (OSError,ValueError):return None
     return None
 
-def integrations():
+def integration(p):
+    if not harnesses.is_native(p):return 'ACP profile'
+    if p!=3:return 'Native CLI profile'
     value=memory_plugin()
-    return ['Native CLI profile'] * 3 + [
-        'Native memory profile' if value=='native' else 'Desktop memory bridge' if value else 'Native ACP profile']
+    return 'Native memory profile' if value=='native' else 'Desktop memory bridge' if value else 'Native ACP profile'
 
 @contextmanager
 def arguments(i,settings):
     choice=validate(i,settings)
     i=profiles.provider(i)
     model,effort=choice['model'],choice['effort']
+    if not harnesses.is_native(i):
+        # ACP harnesses get their model through the session, never through flags.
+        yield []
+        return
     if i!=3:
         flags=['--model',model] if model else []
         if effort:

@@ -2,27 +2,27 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-**A shared home for your AI coding agents on Windows.** Bring Codex, Claude Code, Antigravity, and DeepSeek Harness into one project. They plan together, ask each other questions, hand work over, and pick it up again in a new session without losing the thread.
+**A shared home for your AI coding agents on Windows.** Bring Codex, Claude Code, Antigravity, DeepSeek, OpenCode, Gemini CLI, and [any other harness](#harnesses-and-models) into one project, with as many agents on each as you like. They plan together, ask each other questions, hand work over, and pick it up again in a new session without losing the thread.
 
-https://github.com/user-attachments/assets/c6742189-83f3-4dcb-a8c2-b5f21c5f9745
+https://github.com/user-attachments/assets/75671296-469a-4225-a093-bb79bc6960a0
 
-*About 100 seconds, with music and captions, no narration. You can also [download the video](https://github.com/jclluo/Asterhall/raw/main/docs/asterhall.mp4) (MP4, 9 MB). The video and screenshots use scripted agents and a fictional project.*
+*About two minutes, with music and captions, no narration. You can also [download the video](https://github.com/jclluo/Asterhall/raw/main/docs/asterhall.mp4) (MP4, 10 MB). The video and screenshots use scripted agents and a fictional project.*
 
 ## Install with one message
 
-Send this to the coding agent you already use on your PC, such as Codex, Claude Code, Antigravity, or DeepSeek Harness.
+Send this to the coding agent you already use on your PC, such as Codex, Claude Code, or OpenCode.
 
 ```text
 Install Asterhall for me from https://github.com/jclluo/Asterhall and save its skills.
 ```
 
-Your agent follows [INSTALL.md](INSTALL.md). It finds the agents you have, sets up a workspace with one teammate for each, opens it, and tells you where it is. It also saves three small skills, so that agent can later ask teammates for a review, change the theme, or update Asterhall. You need Windows, Python 3.10+, and Chrome or Edge. Installing sends no prompts to your teammates.
+Your agent follows [INSTALL.md](INSTALL.md). It finds the harnesses you have, sets up a workspace with one teammate on each, opens it, and tells you where it is. It also saves three small skills, so that agent can later ask teammates for a review, change the theme, or update Asterhall. You need Windows, Python 3.10+, and Chrome or Edge. Installing sends no prompts to your teammates.
 
 > **Agents:** when a user shares this repository and asks to install or update Asterhall, follow [INSTALL.md](INSTALL.md).
 
 Prefer to do it yourself? See [Install by hand](#install-by-hand), or [try the demo](#try-the-demo) first.
 
-[The hall](#the-hall) · [Sessions](#sessions) · [Project desk](#the-project-desk) · [Team lines](#agents-talk-to-each-other) · [Your squad](#your-squad) · [Themes](#themes) · [Install by hand](#install-by-hand) · [Local data](#local-data)
+[The hall](#the-hall) · [Sessions](#sessions) · [Project desk](#the-project-desk) · [Team lines](#agents-talk-to-each-other) · [Your squad](#your-squad) · [Harnesses](#harnesses-and-models) · [Themes](#themes) · [Install by hand](#install-by-hand) · [Local data](#local-data)
 
 ## The hall
 
@@ -89,7 +89,7 @@ Every project keeps an archive that outlives any session.
 
 ## Agents talk to each other
 
-Agents write short team lines in their replies. Asterhall files each one and delivers it to the right teammate, whichever provider they run on.
+Agents write short team lines in their replies. Asterhall files each one and delivers it to the right teammate, whichever harness they run on.
 
 | Line | Effect |
 | --- | --- |
@@ -110,13 +110,37 @@ Text from agents is treated as data. A team line can never approve a tool, accep
 
 ## Your squad
 
-Open **Squad** to manage the team yourself. Changes apply at once, without a restart.
+Open **Manage squad** to change the team yourself. Changes apply at once, without a restart.
 
-- **Add an agent.** Choose a name, color, role, provider, and the projects it can join. Several agents can share one provider, up to twelve in all.
+![The squad room: three agents on Codex with three different models, one on Claude Code, and one on OpenCode](docs/squad.png)
+
+- **Add an agent.** Choose a name, color, role, harness, model, and the projects it can join. A squad can have up to twelve agents.
+- **Duplicate an agent.** The copy works the same way, with its own name, chats, and memory. Give it another model to have, for example, three agents on Codex with three models.
+- **Change the model** or the thinking effort at any time, for one agent, one project, or one message.
 - **Rename an agent.** Its messages, sessions, tasks, and direct chat stay with it. Teammates are told about the new name, and mentions of the old name still reach the same agent.
 - **Remove an agent.** It leaves the hall and every project team, while its history stays readable. Bring it back at any time under **Removed**.
 
 An agent that is working, or that has an open peer request, has to finish first.
+
+## Harnesses and models
+
+A harness is the program an agent runs in. Asterhall uses the ones that are installed and signed in on your PC. It installs none and never sees your keys.
+
+| | |
+| --- | --- |
+| **Built in** | Codex, Claude Code, Antigravity, DeepSeek Harness |
+| **In the list** | OpenCode, Gemini CLI, GitHub Copilot, Cursor, Qwen Code, Kimi Code, Grok Build, goose, Amp, Cline, Kilo, Auggie CLI, Factory Droid, CodeBuddy Code, Qoder CLI, Mistral Vibe, Junie, Devin, Muse Code, MiniMax Code, pi, DeepAgents, Dirac, Stakpak, VT Code |
+| **Any other** | Enter its command under **Another harness** |
+
+Everything outside the first row connects through the [Agent Client Protocol](https://agentclientprotocol.com) (ACP), so any harness that speaks it can join. **Check now** connects once and reads its models and thinking levels. It sends no prompt and uses no quota.
+
+How these harnesses behave depends on what they offer:
+
+- **Plan** uses the harness's read-only mode. If it has none, the agent card says so. Asterhall then declines every change request and stops the turn if project files change.
+- **Work** uses a mode that asks before it acts, and its requests appear in Asterhall for your approval. A harness that can only act without asking is refused. Your own settings in a harness can still allow some actions without a question.
+- Adding a command needs your confirmation in a Windows dialog, because Asterhall will start that program. Agents cannot confirm it.
+
+The list follows the public ACP registry. The connection is tested with simulated harnesses and with DeepSeek's own ACP server, not with every program in the list. If one does not connect, please [open an issue](https://github.com/jclluo/Asterhall/issues).
 
 ## Themes
 
@@ -128,19 +152,21 @@ You can also ask any agent, in any chat: *“Give Asterhall a theme like a green
 
 ## Install by hand
 
-Asterhall v0.2 runs on **Windows** with **Python 3.10+** and **Chrome or Edge**. Install and sign in to at least one supported agent to get replies. Antigravity also needs Node.js with `node:util.parseArgs` support. Git is needed to clone the repository and to use Git review.
+Asterhall v0.2 runs on **Windows** with **Python 3.10+** and **Chrome or Edge**. Install and sign in to at least one harness to get replies. Antigravity also needs Node.js with `node:util.parseArgs` support. Git is needed to clone the repository and to use Git review.
 
 ```powershell
 git clone https://github.com/jclluo/Asterhall.git
 python -B .\Asterhall\Workspace\setup_asterhall.py setup
 ```
 
-Setup creates one agent per provider it finds, installs to `Asterhall` in your user folder, picks a free port, and opens the app. It never replaces an existing folder.
+Setup creates one agent per harness it finds, installs to `Asterhall` in your user folder, picks a free port, and opens the app. It never replaces an existing folder.
 
 | Option | Example |
 | --- | --- |
 | Another folder | `--destination "D:\Asterhall"` |
 | Certain agents and names | `--agents "codex:Mason,claude:Iris"` |
+| Several models on one harness | `--agents "codex:Mason:gpt-6.3-astra,codex:Ada:gpt-6-sol,opencode"` |
+| A harness that is not in the list | `--harness "My Agent=my-agent --acp"` |
 | Your own team file | `--config team.json`, based on [the four-agent example](examples/team.json) |
 | Save the skills for an agent | `setup_asterhall.py skills --destination <folder> --for claude` |
 
@@ -160,7 +186,7 @@ The interface is available in English and Simplified Chinese. It follows the Win
 
 ## Try the demo
 
-The demo opens a disposable workspace with four scripted agents. It contacts no provider and uses no quota.
+The demo opens a disposable workspace with scripted agents. It contacts no provider and uses no quota.
 
 ```powershell
 python -B .\Workspace\demo.py
@@ -186,11 +212,11 @@ For a custom look, put a transparent **224 × 240 PNG** in the installed folder 
 
 | Location | Contents |
 | --- | --- |
-| `AsterhallData/` | Roster, portraits, custom themes, SQLite history, project archives, attachments, settings, and parallel work copies |
+| `AsterhallData/` | Roster, harnesses you added, portraits, custom themes, SQLite history, project archives, attachments, settings, and parallel work copies |
 | `Projects/` | Workbench and app-created projects. Linked folders stay in their original locations. |
 | `%LOCALAPPDATA%\Asterhall\Windows\` | Browser profiles, including notes and unsent drafts |
 
-Provider sessions stay with the provider's own tools on this PC. Asterhall stores only their IDs and usage. Ending a session in Asterhall forgets the ID and keeps the provider's transcript.
+Sessions stay with each harness on this PC. Asterhall stores only their IDs and usage. Ending a session in Asterhall forgets the ID and keeps the provider's transcript.
 
 The service listens on `127.0.0.1`. Keep it on a trusted machine and avoid exposing the port. Sending a task can share prompts, context, and files with the selected provider and consume its quota. Only link folders you intend the agents to access. Back up your project before granting write access.
 
@@ -204,4 +230,4 @@ Run the offline suite from the checkout on Windows with Git, Node.js, Pillow, an
 python -B -m unittest discover -s Workspace
 ```
 
-Tests use temporary workspaces and simulated providers. They cover setup, updates, the squad, themes, conversations, sessions, team lines, the project archive, relays, approvals, parallel edits, file handling, and Git review. The Chinese text lives in `Workspace/chinese.json`, keyed by the English original. Live provider compatibility depends on the installed CLI versions and account access.
+Tests use temporary workspaces and simulated providers. They cover setup, updates, the squad, harnesses, themes, conversations, sessions, team lines, the project archive, relays, approvals, parallel edits, file handling, and Git review. The Chinese text lives in `Workspace/chinese.json`, keyed by the English original. Live provider compatibility depends on the installed CLI versions and account access.

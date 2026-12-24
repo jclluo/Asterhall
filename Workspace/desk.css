@@ -127,6 +127,27 @@ dialog.wideDialog{background:var(--panel)}
 .quietDanger{color:var(--rose)}
 .removedRow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 2px;border-top:1px solid var(--line);--size:38px}.removedRow small{display:block}.removedRow .issue,.removedRow .newName{grid-column:2/-1}.removedRow .avatar{opacity:.6}
 
+/* Squad room: agents under their harness */
+dialog.squadDialog{width:min(760px,94vw)}
+.harnessList{display:grid;gap:14px;margin:16px 0}
+.harness{background:var(--fill);border:1px solid var(--line);border-radius:var(--radius);padding:13px 15px}
+.harness header{height:auto;padding:0;border:0;background:none;gap:10px;flex-wrap:wrap}.harness h3{margin:0;font-size:16px}.harness header small{color:var(--soft)}
+.harness header small.good,.harnessBar .online{color:var(--mint)}.harness header small.bad,.harnessBar .bad{color:var(--rose)}
+.harness header button{padding:5px 9px;font-size:12.5px}.harness header .addHere{background:var(--fill);border:1px solid var(--line)}.harness header svg{width:14px;height:14px}
+.harness ul{list-style:none;margin:10px 0 0;padding:0}
+.harness li{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,auto) auto;align-items:center;gap:12px;padding:9px 6px;border-top:1px solid var(--line);--size:36px}
+.harness li.fresh{border-radius:calc(9px*var(--round));animation:arrive 2.4s ease-out}
+@keyframes arrive{from{background:color-mix(in srgb,var(--accent) 24%,transparent)}to{background:transparent}}
+.harness .who b,.harness .who small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.harness .modelTag{display:flex;align-items:center;gap:8px;min-width:0;padding:5px 11px;font-size:12.5px;background:var(--ground);border:1px solid var(--line);border-radius:calc(20px*var(--round))}
+.harness .modelTag small{color:var(--soft)}
+.harness .tools{display:flex;gap:1px}.harness .tools button{padding:7px;color:var(--soft)}.harness .tools svg{width:15px;height:15px}
+.roomFoot{display:flex;flex-wrap:wrap;gap:9px;position:sticky;bottom:-23px;margin:0 -23px -23px;padding:14px 23px 20px;background:var(--panel);border-top:1px solid var(--line)}
+.harness .avatar{background:color-mix(in srgb,var(--t) 24%,transparent);border-radius:calc(10px*var(--round))}
+.choicePair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.choicePair [data-choice=ownRow]{grid-column:1/-1;order:3}
+.harnessBar{margin:-6px 0 0}.harnessBar>span{font-size:12.5px;color:var(--soft)}.harnessBar small{display:block;margin-top:3px}
+@media(max-width:560px){.roomFoot{margin:0 -17px -17px;bottom:-17px;padding:12px 17px}.harness li{grid-template-columns:auto minmax(0,1fr) auto}.harness .modelTag{grid-column:2/-1;grid-row:2;justify-self:start;max-width:100%}.choicePair{grid-template-columns:1fr}}
+
 /* Theme picker */
 .languageChoice button{background:var(--fill);border:1px solid var(--border)}
 dialog.themeDialog{width:min(880px,94vw)}

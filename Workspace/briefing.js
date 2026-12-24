@@ -48,7 +48,7 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
   const s=setting(i),relay=method()==='relay',group=method()==='parallel',step=plan.steps[i]||='work';
   const habit=policies[habitOf(i,t?.id||plan.room)][0];
   return `<div class="crewRow" data-row="${i}">${relay?say`<div class="order"><b>${n+1}</b><button type="button" data-up="${i}" ${n?'':'disabled'} aria-label="Move ${esc(team[i].name)} earlier">${icon('down')}</button><button type="button" data-down="${i}" ${n<plan.agents.length-1?'':'disabled'} aria-label="Move ${esc(team[i].name)} later">${icon('down')}</button></div>`:''}
-   ${avatar(i)}<div class="crewWho"><b>${esc(team[i].name)}</b><small>${esc((s?.model||say('Provider default'))+(s?.effort?' · '+effortName(s.effort):''))}</small></div>
+   ${avatar(i)}<div class="crewWho"><b>${esc(team[i].name)}</b><small>${esc((s?.model||say('Harness default'))+(s?.effort?' · '+effortName(s.effort):''))}</small></div>
    ${relay?say`<select data-step="${i}" aria-label="Step type for ${esc(team[i].name)}"><option value="work" ${step==='work'?'selected':''}>Edits files</option><option value="plan" ${step==='plan'?'selected':''}>Checks only</option></select>`:''}
    ${group?say`<span class="sessionFixed">New session in its own copy</span>`:say`<select data-session="${i}" aria-label="Session for ${esc(team[i].name)}"><option value="">Default · ${habit}</option>${Object.entries(policies).map(([k,[label]])=>`<option value="${k}" ${plan.policy[i]===k?'selected':''}>${label}</option>`).join('')}</select>`}
    ${relay||group?say`<input data-focus="${i}" maxlength="500" autocomplete="off" value="${esc(plan.briefs[i]||'')}" placeholder="${relay?say('This step'):say('Focus')} · ${esc(team[i].role)}" aria-label="Focus for ${esc(team[i].name)}">`:''}
@@ -72,7 +72,7 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
    ${!archive()?say`<label class="optionRow"><span>Recent messages<small>Include up to 14 from this conversation.</small></span><input type="checkbox" id="withHistory" ${plan.history?'checked':''}></label>`:''}`;
   form.querySelectorAll('[data-depth]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.depth===plan.depth)));
   $('#depthNote').textContent=depthNotes[plan.depth];$('#briefParts').hidden=!archive();
-  cost();reasons();ask()
+  manor.paint();cost();reasons();ask()
  }
  function cost(){
   const n=plan.agents.length,m=method(),base=m==='plan'?n*plan.rounds:m==='parallel'?n*2:n,extra=archive()?plan.exchanges*(n+(['plan','solo'].includes(m)?plan.onCall.size:0)):0;
@@ -119,7 +119,7 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
     box.innerHTML=rows.map(r=>say`<div class="readRow"><div>${avatar(r.agent)}<b>${esc(team[r.agent].name)}</b><span>about ${kilo(r.tokens)} tokens</span></div>
      <div class="readBar" style="--w:${Math.max(.08,r.tokens/top)}">${r.sections.map(s=>`<i style="flex:${s.tokens};--c:${sectionTones[s.key]||'#9da3c9'}" title="${esc(say(s.title))} · ${kilo(s.tokens)}"></i>`).join('')}<i class="rest" style="flex:${r.base+r.message+r.quote}" title="Message and instructions · ${kilo(r.base+r.message+r.quote)}"></i></div>
      ${r.sections.map(s=>`<details data-id="${r.agent}.${s.key}" ${open.has(r.agent+'.'+s.key)?'open':''}><summary><i style="--c:${sectionTones[s.key]||'#9da3c9'}"></i>${esc(say(s.title))}<small>${s.count>1?s.count+' · ':''}${kilo(s.tokens)}${s.dropped?say` · ${s.dropped} left out`:''}</small></summary><pre>${esc(s.text)}</pre></details>`).join('')||`<small class="quiet">${r.session?.resume?say('Nothing new since its last turn.'):say('Only your message and the working instructions.')}</small>`}${r.session?.resume&&r.session.used?say`<small class="quiet">Its session already holds ${kilo(r.session.used)} tokens.</small>`:''}</div>`).join('');
-    reasons()
+    manor.paint();reasons()
    }catch(err){if(live()&&n===asked)box.innerHTML=`<p class="quiet">${esc(err.message)}</p>`}
   },240)
  }

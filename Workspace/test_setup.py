@@ -68,7 +68,7 @@ class Setup(unittest.TestCase):
 
     def test_validation(self):
         bot=self.member(0)
-        for fields in [dict(provider='invalid'),dict(name='<b>'),dict(tint='blue'),dict(sprite='invalid'),
+        for fields in [dict(provider='In valid'),dict(name='<b>'),dict(tint='blue'),dict(sprite='invalid'),
                        dict(eyes=['#ffffff']),dict(command='shell'),dict(id='2')]:
             with self.assertRaises(ValueError):roster.validate(dict(bots=[dict(bot,**fields)]))
         for bots in [[],[bot,bot],[bot,dict(self.member(1),alias=bot['name'])]]:
@@ -118,6 +118,7 @@ class OneCommand(unittest.TestCase):
         found = [dict(engine=e, installed=e in ('Codex', 'Claude Code'), version='1.2.3' if e in ('Codex', 'Claude Code') else '')
                  for e in ('Codex', 'Antigravity', 'Claude Code', 'DeepSeek Harness')]
         for change in (patch.object(setup_asterhall.discovery, 'scan', return_value=found),
+                       patch.object(setup_asterhall.discovery, 'program', return_value=None),
                        patch.object(setup_asterhall, 'discovery_browser', return_value='browser'),
                        patch.object(Path, 'home', return_value=self.home)):
             change.start()
@@ -142,7 +143,7 @@ class OneCommand(unittest.TestCase):
         self.assertEqual([(a['name'], a['provider']) for a in result['agents']],
                          [('Iris', 'claude'), ('Reviewer 2', 'claude'), ('Tester', 'deepseek')])
         self.assertEqual(result['missing'], ['DeepSeek Harness'])
-        for bad in ('gemini', ' , '):
+        for bad in ('unheard-of', ' , '):
             with self.assertRaises(ValueError):
                 self.make('other', agents=bad)
         self.assertFalse((self.home / 'other').exists())

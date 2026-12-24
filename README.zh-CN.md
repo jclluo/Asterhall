@@ -2,27 +2,27 @@
 
 [English](README.md) · **简体中文**
 
-**在 Windows 上，让你的 AI 编程智能体共处一堂。** Asterhall 把 Codex、Claude Code、Antigravity 和 DeepSeek Harness 带进同一个项目。它们一起规划、互相提问、交接工作，换了新会话也能接着做。
+**在 Windows 上，让你的 AI 编程智能体共处一堂。** Asterhall 把 Codex、Claude Code、Antigravity、DeepSeek、OpenCode、Gemini CLI，以及[其他任何编程工具](#编程工具与模型)带进同一个项目，每个工具上都可以有多个智能体。它们一起规划、互相提问、交接工作，换了新会话也能接着做。
 
-https://github.com/user-attachments/assets/ed06129f-7276-4112-ab3e-83948bdf85a1
+https://github.com/user-attachments/assets/510dd6a1-526e-4baf-8202-76f2b0abb805
 
-*约 100 秒，有配乐和字幕，没有旁白。也可以[下载视频](https://github.com/jclluo/Asterhall/raw/main/docs/zh/asterhall.mp4)（MP4，9 MB）。视频和截图使用脚本智能体和虚构的项目。*
+*约两分钟，有配乐和字幕，没有旁白。也可以[下载视频](https://github.com/jclluo/Asterhall/raw/main/docs/zh/asterhall.mp4)（MP4，10 MB）。视频和截图使用脚本智能体和虚构的项目。*
 
 ## 一句话安装
 
-把下面这句话发给你电脑上正在用的编程智能体，例如 Codex、Claude Code、Antigravity 或 DeepSeek Harness。
+把下面这句话发给你电脑上正在用的编程智能体，例如 Codex、Claude Code 或 OpenCode。
 
 ```text
 请从 https://github.com/jclluo/Asterhall 帮我安装 Asterhall，并保存它的技能。
 ```
 
-智能体会按照 [INSTALL.md](INSTALL.md) 操作：找出你已安装的智能体，为每一个创建一位队友，打开工作区，并告诉你它在哪里。它还会保存三个小技能，之后就能请队友审阅、更换主题或更新 Asterhall。你需要 Windows、Python 3.10+，以及 Chrome 或 Edge。安装过程不会向队友发送任何提示。
+智能体会按照 [INSTALL.md](INSTALL.md) 操作：找出你已安装的编程工具，在每一个上创建一位队友，打开工作区，并告诉你它在哪里。它还会保存三个小技能，之后就能请队友审阅、更换主题或更新 Asterhall。你需要 Windows、Python 3.10+，以及 Chrome 或 Edge。安装过程不会向队友发送任何提示。
 
 > **给智能体：** 当用户分享这个仓库并要求安装或更新 Asterhall 时，请按照 [INSTALL.md](INSTALL.md) 操作。
 
 想自己动手？请看[手动安装](#手动安装)，也可以先[试用演示](#试用演示)。
 
-[大厅](#大厅) · [会话](#会话) · [项目案头](#项目案头) · [团队指令](#智能体之间的沟通) · [你的小队](#你的小队) · [主题](#主题) · [手动安装](#手动安装) · [本地数据](#本地数据)
+[大厅](#大厅) · [会话](#会话) · [项目案头](#项目案头) · [团队指令](#智能体之间的沟通) · [你的小队](#你的小队) · [编程工具](#编程工具与模型) · [主题](#主题) · [手动安装](#手动安装) · [本地数据](#本地数据)
 
 ## 大厅
 
@@ -110,13 +110,37 @@ https://github.com/user-attachments/assets/ed06129f-7276-4112-ab3e-83948bdf85a1
 
 ## 你的小队
 
-打开**小队**，就能自己管理团队。更改立即生效，无需重启。
+打开**管理小队**，就能自己调整团队。更改立即生效，无需重启。
 
-- **添加智能体。** 选择名字、颜色、职责、提供方和可参与的项目。多个智能体可以使用同一个提供方，总数最多十二个。
+![小队管理：Codex 上有三个使用不同模型的智能体，Claude Code 和 OpenCode 上各有一个](docs/zh/squad.png)
+
+- **添加智能体。** 选择名字、颜色、职责、编程工具、模型和可参与的项目。一个小队最多十二个智能体。
+- **复制智能体。** 副本的工作方式相同，但有自己的名字、对话和记忆。换一个模型，就能让三个智能体在 Codex 上使用三种模型。
+- **更换模型**或思考强度。可以随时更改，也可以只针对某个项目或某条消息。
 - **改名。** 消息、会话、任务和私信都会跟着它。队友会得知新名字，用旧名字 @ 它也仍然有效。
 - **移除智能体。** 它会离开大厅和所有项目团队，历史记录仍可查看。可以随时在**已移除**中请它回来。
 
 正在工作或还有未处理队友请求的智能体，需要先完成手头的事。
+
+## 编程工具与模型
+
+编程工具（harness）是智能体运行所在的程序。Asterhall 使用你电脑上已安装并登录的工具，不会替你安装，也不会接触你的密钥。
+
+| | |
+| --- | --- |
+| **内置** | Codex、Claude Code、Antigravity、DeepSeek Harness |
+| **列表中** | OpenCode、Gemini CLI、GitHub Copilot、Cursor、Qwen Code、Kimi Code、Grok Build、goose、Amp、Cline、Kilo、Auggie CLI、Factory Droid、CodeBuddy Code、Qoder CLI、Mistral Vibe、Junie、Devin、Muse Code、MiniMax Code、pi、DeepAgents、Dirac、Stakpak、VT Code |
+| **其他** | 在**其他编程工具**中填写它的启动命令 |
+
+第一行以外的工具都通过 [Agent Client Protocol](https://agentclientprotocol.com)（ACP）连接，因此任何支持该协议的工具都能加入。**立即检查**会连接一次，读取它的模型和思考强度，不发送提示词，也不消耗额度。
+
+这些工具的行为取决于它们自身的能力：
+
+- **规划**使用工具的只读模式。如果没有，智能体卡片上会注明。此时 Asterhall 会拒绝所有更改请求，并在项目文件被改动时停止该回合。
+- **执行**使用“先询问再操作”的模式，请求会显示在 Asterhall 中等你批准。只能不经询问就操作的工具会被拒绝。你在工具里的个人设置仍可能让部分操作无需询问。
+- 添加启动命令需要你在 Windows 窗口中确认，因为 Asterhall 会启动这个程序。智能体无法代为确认。
+
+列表依据公开的 ACP 注册表。连接功能用模拟工具和 DeepSeek 自带的 ACP 服务测试过，没有逐一测试列表中的每个程序。如果某个工具无法连接，欢迎[提交 issue](https://github.com/jclluo/Asterhall/issues)。
 
 ## 主题
 
@@ -128,19 +152,21 @@ https://github.com/user-attachments/assets/ed06129f-7276-4112-ab3e-83948bdf85a1
 
 ## 手动安装
 
-Asterhall v0.2 需要 **Windows**、**Python 3.10+**，以及 **Chrome 或 Edge**。要获得回复，请先安装并登录至少一个受支持的智能体。Antigravity 还需要支持 `node:util.parseArgs` 的 Node.js。克隆仓库和使用 Git 审阅需要 Git。
+Asterhall v0.2 需要 **Windows**、**Python 3.10+**，以及 **Chrome 或 Edge**。要获得回复，请先安装并登录至少一个编程工具。Antigravity 还需要支持 `node:util.parseArgs` 的 Node.js。克隆仓库和使用 Git 审阅需要 Git。
 
 ```powershell
 git clone https://github.com/jclluo/Asterhall.git
 python -B .\Asterhall\Workspace\setup_asterhall.py setup
 ```
 
-安装程序会为找到的每个提供方创建一个智能体，安装到用户文件夹下的 `Asterhall`，选择空闲端口并打开应用。它不会覆盖已有的文件夹。
+安装程序会在找到的每个编程工具上创建一个智能体，安装到用户文件夹下的 `Asterhall`，选择空闲端口并打开应用。它不会覆盖已有的文件夹。
 
 | 选项 | 示例 |
 | --- | --- |
 | 其他文件夹 | `--destination "D:\Asterhall"` |
 | 指定智能体和名字 | `--agents "codex:阿筑,claude:阿鉴"` |
+| 同一工具使用多种模型 | `--agents "codex:阿筑:gpt-6.3-astra,codex:阿达:gpt-6-sol,opencode"` |
+| 列表中没有的编程工具 | `--harness "My Agent=my-agent --acp"` |
 | 自己的团队文件 | `--config team.json`，可参考[四人团队示例](examples/team.json) |
 | 为智能体保存技能 | `setup_asterhall.py skills --destination <文件夹> --for claude` |
 
@@ -160,7 +186,7 @@ python -B .\Workspace\setup_asterhall.py update --destination "$HOME\Asterhall"
 
 ## 试用演示
 
-演示会打开一个临时工作区，里面有四个脚本智能体。它不会连接任何提供方，也不消耗额度。
+演示会打开一个临时工作区，里面是脚本智能体。它不会连接任何提供方，也不消耗额度。
 
 ```powershell
 python -B .\Workspace\demo.py --language zh
@@ -186,11 +212,11 @@ python -B .\Workspace\demo.py --language zh
 
 | 位置 | 内容 |
 | --- | --- |
-| `AsterhallData/` | 名单、形象、自定义主题、SQLite 历史记录、项目档案、附件、设置和并行工作副本 |
+| `AsterhallData/` | 名单、你添加的编程工具、形象、自定义主题、SQLite 历史记录、项目档案、附件、设置和并行工作副本 |
 | `Projects/` | Workbench 和应用创建的项目。关联的文件夹留在原处。 |
 | `%LOCALAPPDATA%\Asterhall\Windows\` | 浏览器配置，包括笔记和未发送的草稿 |
 
-提供方的会话由它们自己的工具保存在这台电脑上，Asterhall 只保存会话 ID 和用量。
+会话由各个编程工具保存在这台电脑上，Asterhall 只保存会话 ID 和用量。
 
 服务只监听 `127.0.0.1`。请在可信的电脑上使用，不要把端口暴露到网络。发送任务时，提示、上下文和文件可能会发送给所选的提供方，并消耗其额度。只关联你愿意让智能体访问的文件夹，并在授予写入权限前备份项目。
 

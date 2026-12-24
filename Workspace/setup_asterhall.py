@@ -4,7 +4,7 @@
     python -B Workspace\\setup_asterhall.py skills --destination <folder> --for claude
     python -B Workspace\\setup_asterhall.py update --destination <folder>
 
-Every command prints JSON. None of them signs in anywhere, calls a model or changes another application.
+Every command prints JSON. None of them signs in anywhere, sends a prompt or changes another application.
 """
 import sys
 
@@ -26,12 +26,15 @@ import sqlite3
 import subprocess
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
+import acp
 import discovery
+import harnesses
 import roster
 
 HERE = Path(__file__).resolve().parent
-MODULES = """git_review.py work_tools.py chatfiles.py deepseek_acp.py asterhall-acp.mjs antigravity.py alerts.py
+MODULES = """git_review.py work_tools.py chatfiles.py acp.py deepseek_acp.py harnesses.py harnesses.json harnesses.js asterhall-acp.mjs antigravity.py alerts.py
 app.js attachments.js references.js references.css references.py run_files.py run_files.js bridge.js desktop.py tray.py notice_link.py capture.js collab.py discovery.py discussion.py
 headless.py archive.py mail.py packets.py relay.py sessions.py signals.py hall.js hall.css palace.js salon.js desk.js desk.css briefing.js icons.js index.html asterhall.py parallel.py peer.js peer.py
 preferences.py profiles.py projects.css projects.js projects.py roster.py setup_asterhall.py squad.py
@@ -46,7 +49,7 @@ SKILLS = ('asterhall-install', 'asterhall-peer', 'asterhall-theme')
 SKILL_HOMES = {'codex': '.agents/skills', 'claude': '.claude/skills', 'antigravity': '.gemini/config/skills', 'deepseek': '.dsh/skills'}
 FIRST_PORT = 41882
 HIDDEN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-# The starting team. One of these is used per provider.
+# The starting team. One of these is used per built-in harness, the first one also for others.
 TEAM = """[
 {"id":"codex","name":"Builder","role":"Implementation","provider":"codex","sprite":"bot","tint":"#b9a1ff"},
 {"id":"antigravity","name":"Scout","role":"Research","provider":"antigravity","sprite":"bot","tint":"#61d9ea"},
@@ -75,7 +78,24 @@ def inspect():
     return dict(python=sys.version.split()[0], node=headless.NODE.is_file(),
                 browsers=browsers,
                 speechModules=all(importlib.util.find_spec(k) for k in ('numpy','faster_whisper')),
-                providers=dict(zip(roster.PROVIDERS,discovery.scan(True))), sprites=roster.SPRITES)
+                providers=survey(), alsoFound=found_harnesses(), sprites=roster.SPRITES)
+
+
+def survey():
+    """The built-in harnesses on this PC."""
+    return dict(zip([key for key,_ in harnesses.NATIVE],discovery.scan(True)))
+
+
+def found_harnesses():
+    """Harnesses from the catalogue whose command exists here."""
+    return [key for i,key in enumerate(harnesses.KEYS) if not harnesses.is_native(i) and discovery.entry(i)['installed']]
+
+
+def connect(keys):
+    """Open an empty session with each harness, side by side. A program that only shares the name does not pass."""
+    if not keys:return {}
+    with ThreadPoolExecutor(min(6,len(keys))) as pool:
+        return dict(zip(keys,pool.map(lambda key:acp.check(harnesses.index(key),timeout=30),keys)))
 
 
 def install(destination, config, port=41882):
@@ -107,6 +127,7 @@ def install(destination, config, port=41882):
     (tmp/'Projects/Workbench').mkdir(parents=True)
     (data/'workspace-id').write_text(uuid.uuid4().hex,encoding='ascii')
     roster.write(data/'roster.json',config)
+    if harnesses.own() or harnesses._seen:harnesses.write(data/'harnesses.json')
     db=sqlite3.connect(data/'asterhall.sqlite')
     try:
         with db:
@@ -136,24 +157,48 @@ def free_port(first=FIRST_PORT):
 
 
 def choose_team(wanted=None):
-    """One agent per provider on this PC, or exactly the ones asked for: 'codex,claude:Iris'."""
-    found=dict(zip(roster.PROVIDERS,discovery.scan(True)))
-    samples={b['provider']:b for b in json.loads(TEAM)}
+    """One agent per harness on this PC, or exactly the ones asked for: 'codex,claude:Iris,codex:Ada:gpt-6-sol'."""
+    found,samples=survey(),{b['provider']:b for b in json.loads(TEAM)}
     if wanted:
-        picks=[(p.strip().lower(),name.strip()) for p,_,name in (item.partition(':') for item in wanted.split(',') if item.strip())]
-        unknown=[p for p,_ in picks if p not in roster.PROVIDERS]
-        if unknown or not picks:raise ValueError('Choose agents from '+', '.join(roster.PROVIDERS)+'. Separate them with commas.')
+        picks=[]
+        for item in wanted.split(','):
+            if not item.strip():continue
+            key,name,model=([part.strip() for part in item.split(':',2)]+['',''])[:3]
+            picks.append((key.lower(),name,model))
+        unknown=[p for p,*_ in picks if not harnesses.known(p)]
+        if unknown or not picks:
+            raise ValueError('Unknown harness '+', '.join(unknown)+'. Use one of '+', '.join(k for k in harnesses.KEYS if harnesses.known(k))+', or add its command with --harness.' if unknown else 'Name at least one agent.')
+        others=[p for p in dict.fromkeys(p for p,*_ in picks) if p not in found]
     else:
-        picks=[(p,'') for p in roster.PROVIDERS if found[p]['installed']] or [('codex','')]
+        picks=[(p,'','') for p in found if found[p]['installed']]
+        others=found_harnesses()
+    for key,result in connect(others).items():
+        harnesses._seen[key]=dict(result,at=int(time.time()*1000))
+        answered=result['ok'] or 'version' in result
+        # An empty version means the harness answered the handshake but does not name one.
+        found[key]=dict(discovery.entry(harnesses.index(key)),note=result['note'])
+        if not wanted and answered and len(picks)<roster.MOST:picks.append((key,'',''))
     bots=[]
-    for provider,name in picks:
+    for provider,name,model in picks or [('codex','','')]:
         same=sum(b['provider']==provider for b in bots)+1
-        bot=dict(samples[provider])
+        title=harnesses.name(harnesses.index(provider))
+        bot=dict(samples.get(provider) or dict(id=provider,name=title[:24],role='Implementation',provider=provider,sprite='bot',tint=TINTS[len(bots)%len(TINTS)]))
         if same>1:
             bot.update(id=f'{provider}-{same}',name=f"{bot['name']} {same}",tint=TINTS[len(bots)%len(TINTS)])
         if name:bot['name']=name
+        if model:bot['model']=model
         bots.append(bot)
     return roster.validate(dict(owner='You',bots=bots)),found
+
+
+def add_harness(text):
+    """'My Harness=my-harness --acp' becomes a harness of the new installation."""
+    name,mark,command=text.partition('=')
+    if not mark:raise ValueError('Write --harness as "Name=command and arguments".')
+    entry=harnesses.describe(name.strip(),command.strip())
+    if not discovery.program(entry['command'][0]):raise ValueError(f"“{entry['command'][0]}” was not found on this PC. Use its full path.")
+    harnesses.adopt(entry)
+    return entry['id']
 
 
 def identify(folder):
@@ -212,14 +257,19 @@ def check_python():
 
 def report(folder,port,found=None):
     config=json.loads((folder/'AsterhallData/roster.json').read_text('utf8'))
-    found=found or dict(zip(roster.PROVIDERS,discovery.scan(True)))
-    agents=[dict(name=b['name'],role=b.get('role',''),provider=b['provider'],installed=found[b['provider']]['installed'],version=found[b['provider']]['version'])
+    if not found:
+        harnesses.read(folder/'AsterhallData/harnesses.json')
+        found=survey()
+    for b in config['bots']:
+        if b['provider'] not in found:found[b['provider']]=discovery.entry(harnesses.index(b['provider']))
+    agents=[dict(name=b['name'],role=b.get('role',''),provider=b['provider'],installed=found[b['provider']]['installed'],version=found[b['provider']]['version'],
+                 **{k:v for k,v in (('model',b.get('model')),('note',found[b['provider']].get('note'))) if v})
             for b in config['bots'] if not b.get('removed')]
     return dict(destination=str(folder),url=f'http://127.0.0.1:{port}/',start=str(folder/LAUNCHERS[0]),end=str(folder/LAUNCHERS[1]),agents=agents,
                 missing=sorted({found[a['provider']]['engine'] for a in agents if not a['installed']}))
 
 
-def setup(destination=None,port=None,agents=None,config=None,open_it=True):
+def setup(destination=None,port=None,agents=None,config=None,open_it=True,own=()):
     folder=Path(destination).expanduser().resolve() if destination else Path.home()/'Asterhall'
     known=identify(folder)
     if known:
@@ -228,7 +278,8 @@ def setup(destination=None,port=None,agents=None,config=None,open_it=True):
                     note='Asterhall was already installed here and nothing was replaced. Use the update command for a newer version.')
     check_python()
     if not discovery_browser():raise ValueError('Asterhall opens in its own Chrome or Edge window. Install one of them first.')
-    if config:team,found=roster.read(config),None
+    for text in own:add_harness(text)
+    if config:team,found=roster.require_known(roster.read(config)),survey()
     else:team,found=choose_team(agents)
     if port is None:port=free_port()
     elif free_port(port)!=port:raise ValueError(f'Port {port} is already in use. Leave out --port to pick a free one.')
@@ -359,8 +410,9 @@ def main():
     p.add_argument('--destination',type=Path,help='New folder. Default: Asterhall in the user folder')
     p.add_argument('--port',type=int,help='Default: the first free port from %d'%FIRST_PORT)
     team=p.add_mutually_exclusive_group()
-    team.add_argument('--agents',help='For example codex,claude:Iris. Default: one agent per provider on this PC')
+    team.add_argument('--agents',help='harness[:name[:model]], for example codex,claude:Iris,codex:Ada:gpt-6-sol. Default: one agent per harness on this PC')
     team.add_argument('--config',type=Path,help='A complete team file')
+    p.add_argument('--harness',action='append',default=[],metavar='"Name=command"',help='A harness that is not in the list. The command must start it in ACP mode')
     p.add_argument('--no-start',action='store_true')
     p=commands.add_parser('skills',help="Save the Asterhall skills in an agent's personal skill folder")
     p.add_argument('--destination',type=Path,required=True)
@@ -379,10 +431,10 @@ def main():
             p.add_argument('--port',type=int,default=41882)
     args=parser.parse_args()
     if args.action=='inspect':return inspect()
-    if args.action=='setup':return setup(args.destination,args.port,args.agents,args.config,not args.no_start)
+    if args.action=='setup':return setup(args.destination,args.port,args.agents,args.config,not args.no_start,args.harness)
     if args.action=='skills':return save_skills(args.destination,args.agents,args.folder,args.replace)
     if args.action=='update':return update(args.destination,not args.no_start)
-    config=roster.read(args.config)
+    config=roster.require_known(roster.read(args.config))
     if args.action=='validate':return config
     return install(args.destination,config,args.port)
 

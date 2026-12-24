@@ -7,10 +7,12 @@ import threading
 import time
 from pathlib import Path
 
+import harnesses
+
 HOME=Path.home()
 LOCAL=HOME/'AppData/Local'
 DESKTOP=LOCAL/'Programs/DeepSeek Harness'
-ENGINES=['Codex','Antigravity','Claude Code','DeepSeek Harness']
+ENGINES=[name for _,name in harnesses.NATIVE]
 HIDDEN=getattr(subprocess,'CREATE_NO_WINDOW',0)
 _LOCK=threading.Lock()
 _cache={}
@@ -18,6 +20,11 @@ _status={}
 _next=0
 _package=None
 _package_next=0
+_paths=None
+_paths_next=0
+_ready={}
+_listed={}
+RUNNABLE=('.exe','.cmd','.bat')
 
 def desktop_command(path):
     cli=path.parent/'resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js'
@@ -41,10 +48,56 @@ def package(force=False):
 
 def known(name):
     # Only search explicit, absolute PATH entries. Never use the project directory.
-    for part in os.get_exec_path():
-        directory=Path(part.strip('"'))
-        if directory.is_absolute() and not directory.is_relative_to(Path(__file__).resolve().parent.parent):
-            yield directory/name
+    for directory in search_path():yield directory/name
+
+def search_path():
+    """PATH of this process, then the current Windows setting: a CLI installed today is found without a restart."""
+    global _paths,_paths_next
+    if _paths is not None and time.monotonic()<_paths_next:return _paths
+    parts=list(os.get_exec_path())
+    if os.name=='nt':
+        import winreg
+        for root,key in ((winreg.HKEY_CURRENT_USER,'Environment'),
+                         (winreg.HKEY_LOCAL_MACHINE,r'SYSTEM\CurrentControlSet\Control\Session Manager\Environment')):
+            try:
+                with winreg.OpenKey(root,key) as k:parts.extend(os.path.expandvars(winreg.QueryValueEx(k,'Path')[0]).split(';'))
+            except OSError:pass
+    own=Path(__file__).resolve().parent.parent
+    found=dict.fromkeys(Path(part.strip().strip('"')) for part in parts if part.strip())
+    _paths=[d for d in found if d.is_absolute() and not d.is_relative_to(own)]
+    _paths_next=time.monotonic()+30
+    return _paths
+
+def listing(folder):
+    """The file names in a PATH folder. One listing answers for the whole catalogue, a test per name would take far longer."""
+    held=_listed.get(folder)
+    if not held or time.monotonic()>=held[0]:
+        try:names={name.casefold() for name in os.listdir(folder)}
+        except OSError:names=set()
+        held=_listed[folder]=(time.monotonic()+5,names)
+    return held[1]
+
+def program(command,skip=()):
+    """The absolute file behind a harness command, or None. Relative paths are refused: they depend on the project."""
+    path=Path(command)
+    if not path.is_absolute() and path.name!=command:return None
+    names=[path.name] if path.suffix.lower() in RUNNABLE else [path.name+end for end in RUNNABLE]
+    for folder in ([path.parent] if path.is_absolute() else search_path()):
+        if folder.name.casefold() in skip:continue
+        here=listing(folder)
+        for name in names:
+            if name.casefold() not in here:continue
+            try:
+                if (folder/name).is_file():return folder/name
+            except OSError:continue
+    return None
+
+def harness_command(i):
+    """Everything needed to start a harness from the catalogue or one the user added."""
+    spec=harnesses.spec(i)
+    path=program(spec['command'][0],spec.get('skip',())) if spec.get('command') else None
+    if not path:raise FileNotFoundError(spec['name']+' is unavailable.')
+    return [str(path),*spec['command'][1:]]
 
 def candidates(i,force=False):
     if i==0:
@@ -61,7 +114,7 @@ def candidates(i,force=False):
         yield from sorted(LOCAL.glob('Claude-Data/claude_*/claude-code/*/*/claude.exe'),key=version,reverse=True)
         yield HOME/'.local/bin/claude.exe'
         yield from known('claude.exe')
-    else:
+    elif i==3:
         # Desktop only. Never fall back to a separate global dsh installation.
         yield DESKTOP/'DeepSeek Harness.exe'
         for parent in (LOCAL/'Programs',Path(os.environ['ProgramFiles'])):
@@ -113,8 +166,21 @@ def scan(force=False):
         return [dict(name=ENGINES[i],engine=ENGINES[i],installed=bool(p),
                      version=('Desktop ' if i==3 and v else '')+v) for i,(p,v) in _status.items()]
 
+def entry(i):
+    """What the interface shows for one harness. Only built-in ones are asked for their version here."""
+    if harnesses.is_native(i):return scan()[i]
+    held=_ready.get(i)
+    if not held or time.monotonic()>=held[0]:
+        try:held=(time.monotonic()+5,bool(harness_command(i)))
+        except OSError:held=(time.monotonic()+5,False)
+        _ready[i]=held
+    installed=held[1]
+    return dict(name=harnesses.name(i),engine=harnesses.name(i),installed=installed,
+                version=harnesses.seen(i).get('version','') if installed else '')
+
 def locate(i):
     global _next
+    if not harnesses.is_native(i):return Path(harness_command(i)[0])
     with _LOCK:
         path,version=find(i)
         if not path:path,version=find(i,True)
@@ -125,10 +191,13 @@ def locate(i):
         return path
 
 def invalidate(i):
-    global _next,_package_next
+    global _next,_package_next,_paths_next
     with _LOCK:
+        _paths_next=0
+        _ready.clear()
+        _listed.clear()
         _cache.pop(i,None)
-        _next=_package_next=0
+        if harnesses.is_native(i):_next=_package_next=0
 
 def monitor():
     while True:
