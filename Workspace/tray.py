@@ -63,7 +63,7 @@ OPEN, END = 1, 2
 
 
 def icon_resource():
-    """Draw the two tilted asterhalls from the app favicon as a 32-bit Windows icon."""
+    """Draw the two tilted orbits from the app favicon as a 32-bit Windows icon."""
     size = 32
     header = struct.pack('<IiiHHIIiiII', 40, size, size*2, 1, 32, 0, size*size*4, 0, 0, 0, 0)
     pixels = bytearray()

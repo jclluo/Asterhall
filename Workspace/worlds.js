@@ -4,7 +4,7 @@ const worlds={
  frost:{name:'Polar outpost',accent:'#91def8',sky:['#151f56','#577baf','#ffa984'],far:'#606c99',near:'#323d6d',front:'#131e39',light:'#ffc578'},
  dusk:{name:'Lantern city',accent:'#ffb889',sky:['#522e71','#eb6985','#ffbd79'],far:'#995172',near:'#4a365c',front:'#1c1836',light:'#ffe39b'},
  bloom:{name:'Sakura valley',accent:'#ffacdc',sky:['#535bba','#ffabbc','#ffebc0'],far:'#b87ba1',near:'#675088',front:'#2e2352',light:'#ffdba3'},
- asterhall:{name:'Asterhallal station',accent:'#bbacff',sky:['#070c27','#382b80','#978af6'],far:'#5441a0',near:'#332571',front:'#121431',light:'#98f9ff'}
+ asterhall:{name:'Orbital station',accent:'#bbacff',sky:['#070c27','#382b80','#978af6'],far:'#5441a0',near:'#332571',front:'#121431',light:'#98f9ff'}
 };
 let panoramaIndex=0;
 function landscape(key,id){

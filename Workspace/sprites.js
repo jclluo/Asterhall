@@ -108,9 +108,16 @@ function doll(id, frame, pose) {
 }
 
 function portrait(canvas, id, frame, pose, crop) {
+  const custom = portraits.has(team[id].id);
+  if (custom && canvas.width === 56) {
+    // Preserve the native artwork on large squad cards and high-DPI screens.
+    canvas.width = crop ? 136 : 224;
+    canvas.height = crop ? 136 : 240;
+    canvas.style.imageRendering = 'auto';
+  }
   const c = canvas.getContext('2d');
   c.clearRect(0, 0, canvas.width, canvas.height);
   const art = asterhallFrame(team[id], frame, pose, crop);
-  const src = crop ? (portraits.has(team[id].id) ? [44, 0, 136, 136] : [15, -18, 194, 194]) : [0, 0, 224, 240];
+  const src = crop ? (custom ? [44, 0, 136, 136] : [15, -18, 194, 194]) : [0, 0, 224, 240];
   c.drawImage(art, ...src, 0, 0, canvas.width, canvas.height);
 }
