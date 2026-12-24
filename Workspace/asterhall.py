@@ -21,8 +21,8 @@ ROOT = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
 APP = "asterhall-local-workspace-1"
 FILES = {"index.html": "text/html", "ui.css": "text/css", "projects.css": "text/css", "references.css": "text/css",
-         "hall.css": "text/css", "desk.css": "text/css"}
-FILES.update(dict.fromkeys(["language.js", "phrases.js", "app.js", "squad.js", "peer.js", "projects.js", "worlds.js", "icons.js", "sprites.js", "palace.js", "salon.js",
+         "hall.css": "text/css", "desk.css": "text/css", "themes.css": "text/css"}
+FILES.update(dict.fromkeys(["language.js", "phrases.js", "app.js", "squad.js", "peer.js", "projects.js", "worlds.js", "icons.js", "themes.js", "sprites.js", "palace.js", "salon.js",
                             "hall.js", "desk.js", "briefing.js", "references.js", "run_files.js", "bridge.js", "attachments.js", "voice.js", "capture.js"], "text/javascript"))
 inference = threading.Lock()
 model = None
@@ -229,12 +229,14 @@ class Workspace(BaseHTTPRequestHandler):
             if path=='/api/history':
                 after=params.get('after',['0'])[0]
                 if not after.isdigit() or len(after)>12:return self.reply(400)
-                return self.reply(200,**collab.state(int(after)))
+                return self.reply(200,**collab.state(int(after),params.get('roster',[None])[0]))
             if path=='/api/changes':
                 try:
                     index=int(params['index'][0]) if 'index' in params else None
                     return self.reply(200,**collab.changes(params.get('batch',[''])[0],index))
                 except (OSError,ValueError):return self.reply(400,error='Review unavailable.')
+            if path=='/api/themes':
+                return self.reply(200,**collab.themes.listing())
             if path=='/api/desk':
                 try:return self.reply(200,**collab.desk(params.get('project',[''])[0]))
                 except ValueError as exc:return self.reply(404,error=str(exc)[:140])
@@ -252,7 +254,7 @@ class Workspace(BaseHTTPRequestHandler):
             body = (ROOT / name).read_bytes()
         if name == 'index.html':
             body = body.replace(b'__ASTERHALL_STORAGE__', collab.roster.STORAGE.encode('ascii'))
-            body = language.page(body.decode('utf8')).encode('utf8')
+            body = collab.themes.page(language.page(body.decode('utf8'))).encode('utf8')
         self.send_bytes(200, FILES[name], body)
 
     def do_POST(self):
@@ -287,7 +289,7 @@ class Workspace(BaseHTTPRequestHandler):
             except ValueError as e:return self.reply(400,error=str(e)[:180])
             except Exception:return self.reply(500,error='Peer service unavailable. Check receipt before retrying.')
         if self.path in ('/api/send','/api/new','/api/stop','/api/settings','/api/rescan','/api/resolve','/api/project','/api/move','/api/pick-folder','/api/peer-decision','/api/retry-plan','/api/tool-decision','/api/tool-details','/api/alerts','/api/reference','/api/git-review',
-                         '/api/briefing','/api/record','/api/brief','/api/answer','/api/session','/api/language'):
+                         '/api/briefing','/api/record','/api/brief','/api/answer','/api/session','/api/language','/api/squad','/api/theme'):
             if (self.headers.get('Host')!=self.local_host or self.headers.get('Origin')!='http://'+self.local_host
                     or self.headers.get('Content-Type')!='application/json'
                     or self.headers.get('X-Asterhall-Client')!='workspace'):

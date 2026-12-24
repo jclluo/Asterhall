@@ -13,7 +13,7 @@ function drawObservatory(c,w,h,k) {
  function haze(x,y,a,b,col){c.save();c.translate(x,y);c.scale(a,b);let g=c.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,col);g.addColorStop(1,'transparent');box(-1,-1,2,2,g);c.restore()}
  const star=(x,y,r,col)=>path([[x,y-r*1.6],[x+r*.26,y-r*.29],[x+r,y],[x+r*.26,y+r*.29],[x,y+r*1.6],[x-r*.26,y+r*.29],[x-r,y],[x-r*.26,y-r*.29]],col);
  // Sky, distant ridges and the city behind the glazing.
- box(0,0,w,line,grad(0,line,...(day?['#60b4cc','#a7e1df','#fff3ca','#dfbc91']:station?['#080e29','#172b54','#297b99','#befbfa']:['#101632','#29336e','#7b69aa','#e8949e','#ffd39c'])));
+ box(0,0,w,line,grad(0,line,...looks.sky(day?'day':station?'night':'dusk',{sky:day?['#60b4cc','#a7e1df','#fff3ca','#dfbc91']:station?['#080e29','#172b54','#297b99','#befbfa']:['#101632','#29336e','#7b69aa','#e8949e','#ffd39c']}).sky));
  for(let i=0;i<450;i++){const x=w*random(),y=line*random(),r=.3+random()**5*1.45;oval(x,y,r,r,'#fffbe0a0');if(r>1.62)star(x,y,r*2,'#fff9cebd')}
  let mx=X,my=h*.257,mr=Math.min(h*.071,w*.092);
  haze(mx,my,mr*4.7,mr*3.8,day?'#fffbd2ac':'#f6cbff65');

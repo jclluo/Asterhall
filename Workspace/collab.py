@@ -10,7 +10,9 @@ import archive, mail, packets, relay, sessions, signals
 import profiles as roster
 import alerts
 import language
-from profiles import NAMES, ENGINES, provider
+import squad
+import themes
+from profiles import NAMES, ENGINES, ROLES, provider
 
 BASE=Path(__file__).resolve().parent.parent
 DATA=BASE/'AsterhallData'
@@ -77,7 +79,7 @@ def start():
             for row in db.execute("select body from posts where thread=? and created>=? order by seq",(r['thread'],r['created'])):
                 msg=json.loads(row[0])
                 if (msg.get('author')==-2 and msg.get('quote')==r['post']
-                        and msg.get('tag')==NAMES[r['agent']]+' · error'):
+                        and msg.get('tag') in [n+' · error' for n in (NAMES[r['agent']],*roster.BOTS[r['agent']].get('former',[]))]):
                     db.execute('insert or ignore into asterhall_plan_failures values(?,?,?)',(r['id'],msg['id'],r['project']))
                     break
         for i,name in enumerate(NAMES):
@@ -92,7 +94,7 @@ def start():
 
     threading.Thread(target=discovery.monitor,daemon=True).start()
 
-def state(after=0):
+def state(after=0,known=None):
     agents=availability()
     with database() as db:
         db.execute('BEGIN')
@@ -106,10 +108,12 @@ def state(after=0):
             if j:job.update(phase=j.phase,parallel=j.parallel,discussion=j.maximum>1,relay=j.relay,wave=j.wave,
                             review=j.is_review,permissions=j.permissions.list())
         result=dict(retries=retry_options(db),peers=peer.overview(db),peerFiles=peer.peer_files(db,after),projects=projects.catalog(db),plugins=roster.per_bot(preferences.integrations()),posts=posts,jobs=jobs,threads=threads,settings=preferences.read(db),liveAgents=agents,
-                    pulse=archive.pulse(db),sessions=sessions.overview(db),mail=mail.overview(db))
+                    look=themes.view(),pulse=archive.pulse(db),sessions=sessions.overview(db),mail=mail.overview(db))
+        if not after or known not in (None,roster.STAMP):
+            result.update(agents=agents,roster=roster.PUBLIC,rosterStamp=roster.STAMP,owner=roster.OWNER,
+                          models=roster.per_bot(preferences.MODELS),efforts=roster.per_bot(preferences.EFFORTS))
         if not after:
-            result.update(agents=agents,roster=roster.PUBLIC,owner=roster.OWNER,
-                          models=roster.per_bot(preferences.MODELS),efforts=roster.per_bot(preferences.EFFORTS),files=[dict(r) for r in db.execute('select id,thread,name,size,mime from files')],
+            result.update(files=[dict(r) for r in db.execute('select id,thread,name,size,mime from files')],
                         stats={table:db.execute('select count(*) from '+table).fetchone()[0] for table in ('origin','reviews','handoffs','tasks','files')})
         if alerts.inbox:result['alerts']=alerts.inbox.state()
         return result
@@ -310,8 +314,10 @@ class Job:
 
     def file(self,db,text,post,request=None):
         """Move team lines out of a reply and into mail and the archive."""
-        if self.team is None or self.is_review:return text
-        clean,items=signals.extract(text)
+        if self.is_review:return text
+        # Without the project archive only a theme can be filed. Everything else stays part of the reply.
+        clean,items=signals.extract(text,None if self.team is not None else ('theme',))
+        if self.team is None and not items:return text
         for item in items:
             # Sessions and handoffs belong to the agent that wrote them, even inside a shared run.
             if item['verb']=='handoff':self.handed=True
@@ -401,8 +407,6 @@ class Job:
                         with database() as db:alerts.finished(db,self,NAMES)
                     except sqlite3.Error:pass
             finally:RUNNING.pop(self.id,None)
-
-ROLES=[b["role"] for b in roster.BOTS]
 
 def allocate(volunteers,briefs,team):
     # Resolve contested claims before editing. A named file in a brief takes priority.
@@ -859,6 +863,10 @@ def action(path,args,uploads=()):
             if path=='tool-details':return job.permissions.details(args.get('request'))
             job.permissions.decide(args.get('request'),args.get('allow'),args.get('reads',False),args.get('review'))
         return dict(ok=True)
+    if path=='squad':return squad.action(sys.modules[__name__],args)
+    if path=='theme':
+        themes.change(args)
+        return themes.view()
     if path=='retry-plan':return retry_plan(args)
     if path=='peer-decision':return peer.decide(args)
     if path in ('record','brief','answer','session'):return desk_action(path,args)

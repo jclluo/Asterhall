@@ -7,6 +7,7 @@ function settingSummary(i) {
 }
 function showAgent(i){
  const a=hub.agents[i],p=team[i];
+ if(p?.removed)return removedAgents();
  if(!a||!hub.models?.[i])return notify(say('Waiting for Asterhall…'));
  const project=activeProject(),scope=project?.team.includes(i)?project:null;
  const selected=agentSetting(i,scope),ids=hub.models[i];
@@ -15,7 +16,7 @@ function showAgent(i){
  const current=custom?'custom':selected.model;
  const modelLabel=p.provider==='deepseek'?say('Desktop default'):say('Provider default');
  dialog(p.name,say`<div class="bio" style="--t:${p.tint}">${avatar(i,true)}<div><h3>${esc(a.engine)}</h3>
- <p>${esc(p.role)} · ${esc(say(p.work))}</p></div></div>
+ <p>${esc(p.role)} · ${esc(say(p.work))}</p>${btn('editAgent:'+i,say`Edit ${p.name}`,'pen',say('Edit'),'editBot')}</div></div>
  <div class="checkBar"><span id="agentHealth" role="status"></span><button id="scanNow">Check now</button></div>
  <div class="plugInfo">${esc(say(hub.plugins?.[i]||'Native profile'))} · CLI profile</div>
  <form id="agentOptions" class="agentOptions">
@@ -122,3 +123,81 @@ async function compareChange(id,index){
   };
  }catch(err){list.textContent=err.message}
 }
+
+// --- Membership. An agent's ID and provider are permanent. Its name is a label that can change.
+const tints=['#ffbb86','#f2a7c3','#e5a3ee','#c6bcff','#89d4fa','#84d8c8','#a9d98a','#f0d27a','#c9c4b8'];
+async function changeSquad(args){
+ const result=await api('squad',args);
+ if(hub.polling)await hub.polling.catch(()=>{});
+ await refreshHub();
+ return result
+}
+async function editAgent(i=null){
+ const p=i==null?null:team[i],project=activeProject();
+ let providers=[],former=[...(p?.former||[])];
+ if(!p)try{providers=(await api('squad',{do:'providers'})).providers}catch(err){return notify(err.message)}
+ const used=squadSlots().map(n=>team[n].tint.toLowerCase());
+ let tint=p?.tint||tints.find(c=>!used.includes(c))||tints[0];
+ const first=providers.find(x=>x.installed)?.id;
+ dialog(p?say`Edit ${p.name}`:say('Add an agent'),say`<form id="agentForm" class="catalogForm">
+  <div class="agentLook"><canvas width="112" height="120" aria-hidden="true"></canvas><div>
+   <label>Name<input id="agentName" required maxlength="24" autocomplete="off" value="${esc(p?.name||'')}"></label>
+   <div class="field"><span>Color</span><div class="tints" role="group" aria-label="Color">${tints.map(c=>`<button type="button" data-tint="${c}" style="--t:${c}" aria-label="${c}"></button>`).join('')}<input type="color" id="agentTint" aria-label="Other color" title="Other color"></div></div></div></div>
+  <label>Role<input id="agentRole" required maxlength="80" autocomplete="off" value="${esc(p?.role||'')}" placeholder="What this agent is best at"></label>
+  ${p?`<small>${esc(p.engine)} · ${esc(p.id)}</small>`:say`<label>Provider<select id="agentProvider">${providers.map(x=>`<option value="${x.id}" ${x.id===first?'selected':''}>${esc(x.name)}${x.installed?'':say(' · Not found on this PC')}</option>`).join('')}</select></label>
+  <small>Several agents can share one provider. The provider stays with the agent.</small>
+  ${hub.projects.length?say`<fieldset><legend>Project access</legend>${hub.projects.map(x=>`<label><span>${esc(x.title)}</span><input type="checkbox" name="projects" value="${x.id}" ${x===project?'checked':''}></label>`).join('')}</fieldset>`:''}`}
+  <div class="formerNames"></div>
+  <div role="alert" class="issue"></div>
+  <div class="bottomButtons">${p?btn('removeAgent:'+i,say`Remove ${p.name}`,'trash',say('Remove from squad'),'quietDanger'):''}<span class="spacer"></span><button class="primary" type="submit">${p?say('Save changes'):say('Add to squad')}</button></div></form>`);
+ const form=$('#agentForm'),name=$('#agentName'),issue=form.querySelector('.issue'),other=$('#agentTint'),canvas=form.querySelector('canvas');
+ form.querySelector('[data-action]')?.setAttribute('type','button');
+ const look=()=>{
+  const c=canvas.getContext('2d');c.clearRect(0,0,112,120);
+  c.drawImage(asterhallFrame({id:p?.id||'new agent',tint},0,'idle'),0,0,112,120);
+  other.value=tint;form.querySelectorAll('[data-tint]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tint===tint.toLowerCase())))
+ };
+ const names=()=>{
+  const list=[...(p&&name.value.trim()&&name.value.trim()!==p.name?[p.name]:[]),...former].filter(x=>x!==name.value.trim());
+  form.querySelector('.formerNames').innerHTML=list.length?say`<span>Also answers to</span>${list.map(x=>`<span class="nameChip">${esc(x)}${former.includes(x)?`<button type="button" data-forget="${esc(x)}" title="${esc(say('Remove this name'))}" aria-label="${esc(say`Stop answering to ${x}`)}">${icon('close')}</button>`:''}</span>`).join('')}<small>Teammates, mentions and older messages keep finding this agent under these names.</small>`:''
+ };
+ form.addEventListener('click',e=>{
+  const b=e.target.closest('[data-tint],[data-forget]');if(!b)return;
+  if(b.dataset.tint){tint=b.dataset.tint;look()}else{former=former.filter(x=>x!==b.dataset.forget);names()}
+ });
+ other.oninput=()=>{tint=other.value;look()};name.oninput=names;look();names();name.focus();
+ form.onsubmit=async e=>{
+  e.preventDefault();const submit=form.querySelector('.primary');submit.disabled=true;issue.textContent='';
+  const base={name:name.value.trim(),role:$('#agentRole').value.trim(),tint};
+  try{
+   const saved=await changeSquad(p?{do:'edit',agent:i,...base,forget:(p.former||[]).filter(x=>!former.includes(x))}
+    :{do:'add',...base,provider:$('#agentProvider').value,projects:new FormData(form).getAll('projects')});
+   if(!form.isConnected)return;
+   if(p){modal.close();notify(base.name===p.name?say('Changes saved.'):say`${p.name} is now ${base.name}. The team knows both names.`)}
+   else{showAgent(saved.agent);notify(say`${base.name} joined the squad.`)}
+  }catch(err){issue.textContent=err.message}
+  finally{submit.disabled=false}
+ }
+}
+function removeAgent(i){
+ const p=team[i];
+ dialog(say`Remove ${p.name}?`,say`<p>${esc(p.name)} stops taking turns and leaves the hall, the pickers and every project team. Messages, chats and files stay where they are. You can bring ${esc(p.name)} back at any time.</p>
+ <div role="alert" class="issue"></div><div class="bottomButtons">${btn('dismiss',say('Cancel'),'',say('Cancel'))}<button id="confirmRemove" class="danger">Remove from squad</button></div>`);
+ $('#confirmRemove').onclick=async e=>{
+  const b=e.currentTarget,issue=modal.querySelector('.issue');b.disabled=true;
+  try{await changeSquad({do:'remove',agent:i});modal.close();notify(say`${p.name} was removed. Its history stays.`)}
+  catch(err){issue.textContent=err.message;b.disabled=false}
+ }
+}
+function removedAgents(){
+ const rows=team.flatMap((b,i)=>b.removed?[i]:[]);
+ if(!rows.length)return notify(say('No removed agents.'));
+ dialog(say('Removed agents'),say`<p>They keep their messages and chats, and return to the same project teams.</p>${rows.map(i=>`<form class="removedRow" data-restore="${i}">${avatar(i)}<span><b>${esc(team[i].name)}</b><small>${esc(team[i].engine)} · ${esc(team[i].role)}</small></span><button class="primary" type="submit">${say('Bring back')}</button>
+  <div class="newName" hidden><input maxlength="24" autocomplete="off" aria-label="${esc(say('New name'))}" placeholder="${esc(say('New name'))}"></div><div role="alert" class="issue"></div></form>`).join('')}`);
+ modal.querySelectorAll('[data-restore]').forEach(form=>form.onsubmit=async e=>{
+  e.preventDefault();const i=+form.dataset.restore,b=form.querySelector('button'),field=form.querySelector('input'),name=field.value.trim();b.disabled=true;
+  try{await changeSquad({do:'restore',agent:i,...(name?{name}:{})});modal.close();notify(say`${team[i].name} is back in the squad.`)}
+  catch(err){form.querySelector('.issue').textContent=err.message;form.querySelector('.newName').hidden=false;field.focus();b.disabled=false}
+ })
+}
+Object.assign(commands,{addAgent:()=>editAgent(),editAgent:i=>editAgent(+i),removeAgent:i=>removeAgent(+i),removedAgents});

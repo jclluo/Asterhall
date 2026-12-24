@@ -40,7 +40,7 @@ const palace=(()=>{
  }
 
  function scene(c,view,sky,tone){
-  const k=skies[sky],K=kit(c),{tint,side,box,round,poly,oval,curve,haze,star,arch}=K;
+  const k=looks.sky(sky,skies[sky]),K=kit(c),{tint,side,box,round,poly,oval,curve,haze,star,arch}=K;
   const {x0,y0,x1,y1}=view,W=x1-x0;
   let seed=9173;const rnd=()=>((seed=seed*16807%2147483647)/2147483647),span=(a,b)=>a+(b-a)*rnd();
   // Sky
@@ -406,5 +406,7 @@ const palace=(()=>{
   poly([[-3,-3],[-17,-9-f],[-8,3]],'#fffdf4');poly([[3,-3],[17,-9-f],[8,3]],'#fffdf4');
   round(-9,-6,18,12,1.6,'#fffaf0','#7d624880',.8);poly([[-9,-5.6],[0,1.6],[9,-5.6]],null,color,1.8);c.restore()
  }
- return {STAGE,GROUND,rooms,skies,DOOR,scene,moving,route,courier}
+ // Everything outside the building, for weather that must not fall indoors.
+ const outside=new Path2D(`M-4000 -4000H6000V6000H-4000Z M138 ${GROUND}V392H128Q151 340 164 262Q177 340 200 387L206 318H508L534 350H592V226Q610 66 800 66Q990 66 1008 226V350H1066L1092 318H1394L1400 387Q1423 340 1436 262Q1449 340 1472 392H1462V${GROUND}Z`);
+ return {STAGE,GROUND,rooms,skies,DOOR,scene,moving,route,courier,outside}
 })();

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Asterhall Theme"
+  short_description: "Switch or design Asterhall themes"
+  default_prompt: "Use $asterhall-theme to give Asterhall a new look."

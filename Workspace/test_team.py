@@ -1,5 +1,7 @@
 """Project memory, team mail, reply rounds and relays with scripted turns."""
 import json
+from pathlib import Path
+import tempfile
 import threading
 import time
 import unittest
@@ -11,6 +13,7 @@ import packets
 import parallel as par
 import signals
 import test_parallel
+import themes
 
 NAMES = c.NAMES
 
@@ -101,6 +104,29 @@ class Team(unittest.TestCase):
         self.ask([1], 'Plain', thread=room, carry=None)
         self.assertNotIn('Project archive', self.turns[-1][2])
         self.assertNotIn('Team lines', self.turns[-1][2])
+
+    def test_agent_changes_the_theme_when_asked(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(themes, 'STORE', Path(folder) / 'themes.json'):
+            self.simulate(lambda job, prompt, work: 'Here you go.\n::theme | Rain Library')
+            self.ask([0], 'Fix the clock')
+            self.assertNotIn('::theme', self.turns[-1][2])
+            themes.change(dict(do='undo'))
+            reply = self.ask([0], '给 Asterhall 换个下雨的主题')[-1]
+            self.assertIn('::theme', self.turns[-1][2])
+            self.assertEqual((reply['text'], reply['signals'][0]['text'], reply['signals'][0]['done']), ('Here you go.', 'Rain Library', True))
+            look = c.state(0)['look']
+            self.assertEqual((look['theme']['id'], look['by']), ('rain-library', 0))
+            direct = c.action('new', dict(title='Direct', member=1, project='demo'))['id']
+            self.ask([1], 'A calmer color scheme, please', thread=direct)
+            self.assertIn('::theme', self.turns[-1][2])
+            self.assertEqual(c.state(0)['look']['by'], 1)
+            # Plain chats carry no project archive. They can still change the look, and nothing else.
+            themes.change(dict(do='undo'))
+            self.simulate(lambda job, prompt, work: 'Done.\n::fact | Kept as text\n::theme | Polar Night')
+            reply = self.ask([1], 'Dark theme with snow', thread=direct, carry=None)[-1]
+            self.assertIn('::theme', self.turns[-1][2])
+            self.assertEqual((reply['text'], [s['verb'] for s in reply['signals']]), ('Done.\n::fact | Kept as text', ['theme']))
+            self.assertEqual(c.state(0)['look']['theme']['id'], 'polar-night')
 
     def test_archives_never_cross_projects_or_private_chats(self):
         self.simulate(lambda job, prompt, work: 'ok')

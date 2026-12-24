@@ -78,7 +78,7 @@ def serve(instance):
     class Managed(asterhall.Workspace):
         # Existing jobs must still receive approval decisions while draining.
         def do_POST(self):
-            if self.path in ('/api/new','/api/send','/api/resolve','/api/settings','/api/project','/api/move','/api/peer-decision','/api/retry-plan'):
+            if self.path in ('/api/new','/api/send','/api/resolve','/api/settings','/api/project','/api/move','/api/peer-decision','/api/retry-plan','/api/squad'):
                 with collab.LOCK:
                     if stop.is_set():
                         return self.reply(503,error='Asterhall is shutting down. Your draft stays here.')

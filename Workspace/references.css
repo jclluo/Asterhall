@@ -1,18 +1,18 @@
 /* Inline file references, the context menu and the shared right panel. */
-:is(#history,.desk,.hallSheet) .refLink,.webRef{color:#f0e0ba;text-underline-offset:3px;text-decoration:underline;text-decoration-color:#d7be8077}
-:is(#history,.desk,.hallSheet) .refLink{display:inline;min-height:0;max-width:100%;padding:1px 3px;white-space:normal;overflow-wrap:anywhere;line-height:inherit;font:inherit;text-align:left;border-radius:5px;background:#d7be8010;vertical-align:baseline;user-select:text}
-:is(#history,.desk,.hallSheet) .refLink:hover,.webRef:hover{color:#e9e3ce;background:#dbc38920;text-decoration-color:currentColor}
+:is(#history,.desk,.hallSheet) .refLink,.webRef{color:var(--cream);text-underline-offset:3px;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--brass) 47%,transparent)}
+:is(#history,.desk,.hallSheet) .refLink{display:inline;min-height:0;max-width:100%;padding:1px 3px;white-space:normal;overflow-wrap:anywhere;line-height:inherit;font:inherit;text-align:left;border-radius:calc(5px*var(--round));background:color-mix(in srgb,var(--brass) 6.3%,transparent);vertical-align:baseline;user-select:text}
+:is(#history,.desk,.hallSheet) .refLink:hover,.webRef:hover{color:var(--cream);background:color-mix(in srgb,var(--accent) 13%,transparent);text-decoration-color:currentColor}
 .refLink svg{display:inline-block;width:14px;height:14px;margin-right:4px;vertical-align:-2px}
 #history .fileItem button{justify-content:start;padding:4px;flex:1;min-width:0;text-align:left}
 #history .fileItem button span{flex:1;min-width:0}
-.downloadFile{display:flex;padding:7px;color:var(--accent);border-radius:7px}
+.downloadFile{display:flex;padding:7px;color:var(--accent);border-radius:calc(7px*var(--round))}
 .downloadFile:hover{background:var(--hover)}
-#fileMenu{position:fixed;inset:auto;margin:0;width:min(248px,94vw);max-height:calc(100dvh - 18px);overflow:auto;padding:6px;border:1px solid #48465d;border-radius:14px;background:#292a44;color:var(--fg);box-shadow:0 14px 42px #07071b9c}
+#fileMenu{position:fixed;inset:auto;margin:0;width:min(248px,94vw);max-height:calc(100dvh - 18px);overflow:auto;padding:6px;border:1px solid var(--edge);border-radius:calc(14px*var(--round));background:var(--raise);color:var(--fg);box-shadow:0 14px 42px color-mix(in srgb,var(--pit) 61%,transparent)}
 #fileMenu>div{margin:2px 5px 4px;padding:6px 4px 9px;font-size:12px;color:var(--soft);border-bottom:1px solid var(--line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#fileMenu button,#fileMenu a,.refTools a,.refTools button{display:flex;align-items:center;text-decoration:none;color:var(--fg);text-align:left;justify-content:flex-start;gap:9px;font-size:13px;min-height:36px;border-radius:8px}
+#fileMenu button,#fileMenu a,.refTools a,.refTools button{display:flex;align-items:center;text-decoration:none;color:var(--fg);text-align:left;justify-content:flex-start;gap:9px;font-size:13px;min-height:36px;border-radius:calc(8px*var(--round))}
 #fileMenu button,#fileMenu a{width:100%;padding:8px 10px}
 #fileMenu svg,.refTools svg{width:16px;height:16px;color:var(--accent)}
-#fileMenu a:hover,#fileMenu button:not(:disabled):hover,.refTools a:hover,.refTools button:not(:disabled):hover{background:#dec68d22}
+#fileMenu a:hover,#fileMenu button:not(:disabled):hover,.refTools a:hover,.refTools button:not(:disabled):hover{background:color-mix(in srgb,var(--accent) 13%,transparent)}
 #fileView{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;gap:12px;padding:14px 16px max(16px,env(safe-area-inset-bottom))}
 #fileView>.bar{display:flex;align-items:center;margin:0}
 #fileView .bar h2{font-size:16px}
@@ -21,24 +21,24 @@
 .refInfo small{display:-webkit-box;line-clamp:2;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-size:12px;line-height:1.55;margin-top:3px;user-select:text}
 .refTools{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .refTools:empty{display:none}
-.refTools button,.refTools a{font-size:12px;min-height:32px;gap:6px;padding:5px 9px;border:1px solid var(--border);background:#ffffff06}
-.refContent{min-height:0;min-width:0;flex:1;position:relative;overflow:auto;background:#181830;color:#b5b7ca;border:1px solid var(--line);border-radius:11px;overscroll-behavior:contain;padding:13px;overflow-wrap:anywhere;user-select:text}
+.refTools button,.refTools a{font-size:12px;min-height:32px;gap:6px;padding:5px 9px;border:1px solid var(--border);background:color-mix(in srgb,var(--pole) 2.4%,transparent)}
+.refContent{min-height:0;min-width:0;flex:1;position:relative;overflow:auto;background:var(--ground);color:var(--fg3);border:1px solid var(--line);border-radius:calc(11px*var(--round));overscroll-behavior:contain;padding:13px;overflow-wrap:anywhere;user-select:text}
 .refContent[aria-busy=true]:empty:before{content:var(--word-loading,"Loading preview…");color:var(--soft)}
 .refContent:has(iframe,img,video,audio){display:grid;place-items:center;padding:0;overflow:hidden}
 .refContent iframe,.refContent img,.refContent video{display:block;object-fit:contain;border:0;width:100%;height:100%;min-height:0;min-width:0}
 .refContent:has(iframe,img,video){grid-template:minmax(0,1fr)/minmax(0,1fr)}
 .refContent audio{width:96%;min-width:0}
-.fileText{color:#ddd7c3;font:13px/1.68 Consolas,monospace;white-space:pre-wrap;tab-size:4}
+.fileText{color:var(--cream2);font:13px/1.68 Consolas,monospace;white-space:pre-wrap;tab-size:4}
 .fileText>div{min-height:1.68em;overflow-wrap:anywhere}
 .fileText [data-line]{position:relative;padding-left:4em;counter-increment:line}
 .fileText [data-line]:before{content:attr(data-line);position:absolute;left:0;width:3.1em;text-align:right;font-size:.92em;color:var(--dim);user-select:none}
-.fileText .citedLine{background:#d3ba7c30;box-shadow:inset 2px 0 var(--accent);color:white}
+.fileText .citedLine{background:color-mix(in srgb,var(--brass) 19%,transparent);box-shadow:inset 2px 0 var(--accent);color:white}
 .fileMarkdown{font:14px/1.72 "Segoe UI","Microsoft YaHei",sans-serif;white-space:pre-wrap}
 .fileMarkdown>div:empty{min-height:.65em}
-.fileMarkdown .mdTitle,.fileMarkdown .mdSub{font-size:18px;line-height:1.4;font-weight:600;color:#f6efda;margin:9px 0 4px}
-.fileMarkdown .mdSub{font-size:15px;color:#f3e4c1}
-.fileMarkdown code{color:#f3e4bf;background:#dbc38914;border-radius:4px;padding:0 3px}
-.refNotice{margin-bottom:10px;font-size:12px;color:#e7bd89}
+.fileMarkdown .mdTitle,.fileMarkdown .mdSub{font-size:18px;line-height:1.4;font-weight:600;color:var(--cream);margin:9px 0 4px}
+.fileMarkdown .mdSub{font-size:15px;color:var(--cream)}
+.fileMarkdown code{color:var(--cream);background:color-mix(in srgb,var(--accent) 7.8%,transparent);border-radius:calc(4px*var(--round));padding:0 3px}
+.refNotice{margin-bottom:10px;font-size:12px;color:var(--brass)}
 @media(min-width:1121px){
  #layout.fileOpen #right{width:clamp(375px,34vw,655px)}
  #layout.fileOpen.fileWide #right{width:min(55vw,calc(100vw - 680px))}
@@ -59,26 +59,26 @@
  .refTools button,.refTools a{min-height:30px}
 }
 
-#workFiles{color:#fbefd2;background:#dac28812;gap:7px}
-#rfPrompt{width:100%;resize:vertical;padding:10px;line-height:1.5;margin:6px 0 12px;border-radius:10px}
+#workFiles{color:var(--cream);background:color-mix(in srgb,var(--brass) 7.1%,transparent);gap:7px}
+#rfPrompt{width:100%;resize:vertical;padding:10px;line-height:1.5;margin:6px 0 12px;border-radius:calc(10px*var(--round))}
 .rfFilters{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-.rfFilters :is(input,select),#rfPrompt{min-width:0;color:var(--fg);background:#272842;border:1px solid var(--border);font:inherit;font-size:13px}
-.rfFilters :is(input,select){width:100%;border-radius:9px;height:35px;padding:0 8px}
+.rfFilters :is(input,select),#rfPrompt{min-width:0;color:var(--fg);background:var(--raise);border:1px solid var(--border);font:inherit;font-size:13px}
+.rfFilters :is(input,select){width:100%;border-radius:calc(9px*var(--round));height:35px;padding:0 8px}
 .rfRun,.rfSearch{grid-column:1/-1}
 .rfCount{font-size:12px;color:var(--soft)}
-.rfCount.live{color:#8ee2d3}
+.rfCount.live{color:var(--mint2)}
 .rfGrid{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(132px,100%),1fr));align-content:start;gap:9px;padding:2px 4px 8px 2px}
 .rfGrid p{grid-column:1/-1;margin-top:15px;line-height:1.6;text-align:center;font-size:13px;color:var(--soft)}
-.rfGrid .rfItem{display:flex;min-width:0;align-items:center;justify-content:flex-start;text-align:left;gap:8px;grid-column:1/-1;border:1px solid var(--border);border-radius:12px;padding:8px;background:#ffffff04;white-space:normal}
-.rfGrid .rfItem:hover,.rfGrid .rfItem:focus-visible{background:#d2ba8015;border-color:#dcc58c7a}
-.rfTile{display:grid;place-items:center;color:var(--accent);border-radius:8px;background:#cfb88112;width:36px;height:36px}
+.rfGrid .rfItem{display:flex;min-width:0;align-items:center;justify-content:flex-start;text-align:left;gap:8px;grid-column:1/-1;border:1px solid var(--border);border-radius:calc(12px*var(--round));padding:8px;background:color-mix(in srgb,var(--pole) 1.6%,transparent);white-space:normal}
+.rfGrid .rfItem:hover,.rfGrid .rfItem:focus-visible{background:color-mix(in srgb,var(--brass) 8.2%,transparent);border-color:color-mix(in srgb,var(--accent) 48%,transparent)}
+.rfTile{display:grid;place-items:center;color:var(--accent);border-radius:calc(8px*var(--round));background:color-mix(in srgb,var(--brass) 7.1%,transparent);width:36px;height:36px}
 .rfGrid .rfImage{flex-direction:column;grid-column:auto;padding:5px;align-items:stretch}
-.rfImage .rfTile{width:100%;height:auto;aspect-ratio:1.72;overflow:hidden;background:#16162d}
+.rfImage .rfTile{width:100%;height:auto;aspect-ratio:1.72;overflow:hidden;background:var(--side)}
 .rfTile img{width:100%;height:100%;object-fit:contain;min-width:0;min-height:0}
 .rfDetails{display:flex;flex-direction:column;min-width:0;gap:4px;padding:0 3px 3px;flex:1}
 .rfDetails strong{line-height:1.35;font-size:13px;font-weight:520;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .rfDetails span,.rfDetails small{font-size:11.5px;line-height:1.35;color:var(--soft)}
-.rfDetails small{color:#eadbb6}
+.rfDetails small{color:var(--accent)}
 @media(max-width:800px){#workFiles span{display:none}#workFiles{padding:6px}}
 @media(max-width:450px){#noteToggle{font-size:0;gap:0;padding:6px}.headActions{gap:1px}.headActions button{padding:6px}}
 @media(max-height:500px){#fileView:has(.rfFilters){overflow:auto}.rfGrid{flex:none;overflow:visible}}

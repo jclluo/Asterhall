@@ -4,6 +4,7 @@ import uuid
 
 import archive
 import signals
+import themes
 from profiles import SLOTS
 
 now = lambda: int(time.time() * 1000)
@@ -151,6 +152,11 @@ def file(db, items, *, project, thread, agent, post, request, team):
         elif verb == 'handoff':
             archive.handoff(db, project, thread, agent, body, post)
             card('handoff', body)
+        elif verb == 'theme':
+            try:
+                card('theme', themes.line(body, agent)['theme']['name'], done=True)
+            except (OSError, ValueError) as error:
+                card('theme', str(error)[:200], done=False)
     return cards
 
 

@@ -4,7 +4,7 @@ const desks=new Map();
 let deskTab='overview',deskQuery='',deskKind='all';
 const statusNames={todo:say('To do'),doing:say('Doing'),blocked:say('Blocked'),review:say('Review'),done:say('Done'),dropped:say('Dropped'),proposed:say('Proposed'),accepted:say('Accepted'),retired:say('Retired'),active:say('Active')};
 const kindNames={task:say('Task'),decision:say('Decision'),fact:say('Fact')};
-const person=i=>i==null?say('No owner'):i===-1?hub.owner:team[i]?.name||say('Former agent');
+const person=i=>i==null?say('No owner'):i===-1?hub.owner:team[i]?team[i].removed?say`${team[i].name} (removed)`:team[i].name:say('Former agent');
 const ago=ms=>{
  const m=Math.max(0,(Date.now()-ms)/60000);
  return m<1?say('just now'):m<60?say`${Math.floor(m)} min ago`:m<1440?say`${Math.floor(m/60)} h ago`:new Date(ms).toLocaleDateString(locale,{month:'short',day:'numeric'})
@@ -79,7 +79,7 @@ function projectDesk(p){
  const w=worlds[p.theme],jobs=projectJobs(p),d=deskOf(p.id),pulse=hub.pulse?.[p.id];
  const waiting=(pulse?.mine||0)+(pulse?.proposed||0)+(pulse?.tasks.review||0);
  const tabs=[['overview',say('Overview'),waiting],['tasks',say('Tasks'),d?openTasks(d).length:0],['records',say('Records'),d?d.records.filter(r=>r.kind!=='task'&&r.status!=='retired').length+d.handoffs.length:0],['chats',say('Conversations'),roomsOf(p).length]];
- return say`<div class="shelf desk" style="--tone:${w.accent}">
+ return say`<div class="shelf desk" style="--hue:${w.accent}">
   <div class="worldTop">${btn('projects',say('All projects'),'back',say('All projects'))}<span></span>${btn('hallFor:'+p.id,say('Show this project in the hall'),'house',say('Hall'))}${btn('projectEdit:'+p.id,say('Edit project'),'edit',say('Edit project'))}</div>
   <section class="worldBanner">${projectArt(p,true)}<div class="worldTitle"><h1>${esc(p.title)}</h1><small title="${esc(p.folder)}">${esc(p.folder)}</small></div>
   <div class="worldPeople">${p.team.map(i=>btn('profile:'+i,say`Configure ${team[i].name}`,'',avatar(i,true,jobs.some(j=>j.agent===i)?'work':'idle')+`<span>${esc(team[i].name)}</span>`)).join('')}</div></section>
@@ -201,7 +201,7 @@ function editRecord(project,id,kind){
   <label>${r.kind==='task'?say('Task'):r.kind==='decision'?say('Decision'):say('Fact')}<input id="recordTitle" required maxlength="200" value="${esc(r.title)}" autocomplete="off"></label>
   <label>Details<textarea id="recordBody" rows="4" maxlength="4000" placeholder="${r.kind==='task'?say('What counts as finished?'):r.kind==='decision'?say('Why, and what it rules out'):say('Where it comes from')}">${esc(r.body)}</textarea></label>
   <div class="chatProperties"><label>Status<select id="recordStatus">${states.map(s=>`<option value="${s}" ${s===r.status?'selected':''}>${statusNames[s]}</option>`).join('')}</select></label>
-  ${r.kind==='task'?say`<label>Owner<select id="recordOwner"><option value="">No owner</option><option value="-1" ${r.owner===-1?'selected':''}>${esc(hub.owner)}</option>${d.team.map(i=>`<option value="${i}" ${r.owner===i?'selected':''}>${esc(team[i].name)}</option>`).join('')}</select></label>`:''}</div>
+  ${r.kind==='task'?say`<label>Owner<select id="recordOwner"><option value="">No owner</option><option value="-1" ${r.owner===-1?'selected':''}>${esc(hub.owner)}</option>${[...d.team,...(r.owner>=0&&!d.team.includes(r.owner)?[r.owner]:[])].map(i=>`<option value="${i}" ${r.owner===i?'selected':''}>${esc(person(i))}</option>`).join('')}</select></label>`:''}</div>
   ${r.kind==='task'&&others.length?say`<fieldset class="after"><legend>Starts after</legend>${others.map(x=>`<label><input type="checkbox" name="after" value="${x.id}" ${r.depends.includes(x.id)?'checked':''}>${deskPrefix(x.ref)}<span>${esc(x.title)}</span></label>`).join('')}</fieldset>`:''}
   ${r.result?say`<p class="quiet"><b>Result</b> ${postBody(r.result,'web')}</p>`:''}
   ${id?`<small>${r.author===-1?say`Written by ${esc(hub.owner)}`:say`Filed by ${esc(person(r.author))}`} · ${ago(r.created)}</small>`:''}
@@ -262,7 +262,7 @@ function roomSheet(key,p){
   const rows=waitingForReview();
   return head(say('Waiting for approval'),rows.map(r=>`<button class="lineOpen attention" data-action="thread:${esc(r.thread)}">${icon('lock')}<span>${esc(r.label)}<small>${esc(find(r.thread)?.title||say('Conversation'))} · ${esc(r.body)}</small></span>${icon('go')}</button>`),say('Nothing is waiting. Agents stop here when they need a permission.'))+`<div class="sheetFoot">${btn('alerts',say('Open notifications'),'bell',say('Notifications'))}${btn('peerInbox',say('Open peer requests'),'message',say('Peer requests'))}</div>`}
  default:
-  return say`<div class="sheetList">${team.map((_,i)=>teamRow(i,p)).join('')}</div>${sheetLead(say`A gauge fills as the provider session grows. Automatic sessions restart at ${Math.round((hub.sessions?.full||.65)*100)}% and read the archive first.`)}<div class="sheetFoot"><button class="primary" data-map="salon">${icon('heart')}Enter the salon</button></div>`
+  return say`<div class="sheetList">${squadSlots().map(i=>teamRow(i,p)).join('')}</div>${sheetLead(say`A gauge fills as the provider session grows. Automatic sessions restart at ${Math.round((hub.sessions?.full||.65)*100)}% and read the archive first.`)}<div class="sheetFoot"><button class="primary" data-map="salon">${icon('heart')}Enter the salon</button></div>`
  }
 }
 function agentSheet(i,p){
@@ -298,7 +298,7 @@ Object.assign(commands,{
 });
 
 // --- In the conversation
-const verbs={ask:[say('Asked'),'at'],block:[say('Blocked, asked'),'lock'],answer:[say('Answered'),'check'],tell:[say('Told'),'send'],decide:[say('Proposed a decision'),'label'],fact:[say('Filed a fact'),'pin'],task:[say('Added a task'),'plus'],done:[say('Finished a task'),'check'],handoff:[say('Left a handoff'),'folder']};
+const verbs={ask:[say('Asked'),'at'],block:[say('Blocked, asked'),'lock'],answer:[say('Answered'),'check'],tell:[say('Told'),'send'],decide:[say('Proposed a decision'),'label'],fact:[say('Filed a fact'),'pin'],task:[say('Added a task'),'plus'],done:[say('Finished a task'),'check'],handoff:[say('Left a handoff'),'folder'],theme:[say('Changed the theme'),'palette']};
 function signalCards(p,t){
  if(!p.signals?.length)return '';
  return p.signals.map(s=>{
@@ -314,8 +314,9 @@ function signalCards(p,t){
    else if(s.verb==='done'&&r.status==='review')tail=`<div class="signalActions">${btn(`settle:${t.project}:${r.id}:todo`,say`Send ${r.ref} back`,'',say('Send back'),'mini plain')}${btn(`settle:${t.project}:${r.id}:done`,say`Mark ${r.ref} done`,'check',say('Mark done'),'mini')}</div>`;
    else tail=`<em data-status="${r.status}">${statusNames[r.status]}</em>`
   }
+  if(s.verb==='theme')tail=s.done?`<div class="signalActions">${btn('themes',say('Choose a theme'),'',say('All themes'),'mini plain')}${looks.theme?.name===s.text?btn('undoTheme',say('Go back to the earlier theme'),'back',say('Undo'),'mini'):''}</div>`:say`<em>Not applied</em>`;
   const ref=s.ref?(r?btn(`record:${t.project}:${r.id}`,say`Open ${s.ref}`,'',esc(s.ref),'ref'):deskPrefix(s.ref)):'';
-  return `<div class="signal" data-verb="${s.verb}"><i>${icon(glyph)}</i><div><small>${verb}${to&&s.verb!=='handoff'?(s.verb==='task'?say(' for '):' ')+esc(to):''} ${ref}</small><p>${postBody(s.text)}</p>${tail}</div></div>`
+  return `<div class="signal" data-verb="${s.verb}"><i>${icon(glyph)}</i><div><small>${verb}${to&&s.verb!=='handoff'?(s.verb==='task'?say(' for '):' ')+esc(to):''} ${ref}</small><p>${s.verb==='theme'?esc(say(s.text)):postBody(s.text)}</p>${tail}</div></div>`
  }).join('')
 }
 // Rows keep their place while open questions and records change.

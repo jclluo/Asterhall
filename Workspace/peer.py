@@ -11,9 +11,11 @@ import threading
 
 import collab as c
 import projects
+import signals
+import themes
 
 SKILL=Path(__file__).resolve().parent/'skills/asterhall-peer'
-from profiles import IDS as ALIASES, BOTS, provider
+from profiles import IDS as ALIASES, ACTIVE, BOTS, provider
 TYPES={'.mp3','.wav','.flac','.m4a','.ogg','.opus','.webm','.mp4','.mov','.png','.jpg','.jpeg','.webp',
        '.pdf','.txt','.md','.csv','.json','.patch','.diff','.log','.js','.ts','.py','.css','.html','.svg'}
 CAP=64*1024*1024
@@ -53,12 +55,18 @@ def roster(job):
     with c.database() as db:
         catalog=projects.catalog(db)
         rows=[dict(id=r['id'],title=r['title'],team=[ALIASES[i] for i in r['team']]) for r in catalog]
-        rows.append(dict(id=projects.GENERAL,title='No project',team=ALIASES))
+        rows.append(dict(id=projects.GENERAL,title='No project',team=[ALIASES[i] for i in ACTIVE]))
         if job:rows=[r for r in rows if r['id']==job.project]
-    return dict(agents={k:c.NAMES[i] for i,k in enumerate(ALIASES)},projects=rows,
-                providers={b["id"]:b["provider"] for b in BOTS},
+    return dict(agents={ALIASES[i]:c.NAMES[i] for i in ACTIVE},projects=rows,
+                providers={ALIASES[i]:BOTS[i]["provider"] for i in ACTIVE},
                 sender=ALIASES[job.agent] if job else None,
                 approved=ALIASES[job.peer_target] if job and job.peer_target is not None and not job.peer_used else None)
+
+def called(value):
+    """Accept a bot ID, or any name the bot has or had."""
+    if value in ALIASES:return value
+    slot=signals.recipient('@'+value) if isinstance(value,str) and value else None
+    return ALIASES[slot] if type(slot)==int else value
 
 def receipt_id(value):
     if not isinstance(value,str) or not re.fullmatch('[a-f0-9]{32}',value):
@@ -109,8 +117,8 @@ def save_files(db,tid,files,paths):
 
 def create(args,job,files):
     key=receipt_id(args.get('receipt'))
-    target=args.get('to')
-    sender=ALIASES[job.agent] if job else args.get('sender')
+    target=called(args.get('to'))
+    sender=ALIASES[job.agent] if job else called(args.get('sender'))
     if sender not in ALIASES or target not in ALIASES or sender==target:
         raise ValueError('Choose two different Asterhall agents.')
     a,b=ALIASES.index(sender),ALIASES.index(target)
@@ -168,9 +176,18 @@ def create(args,job,files):
     if response['stage']=='pending':c.alerts.permission(tid,c.NAMES[a],peer=True)
     return response
 
+def restyle(args):
+    """Themes change only how the interface looks, so any local agent may use them without an approval."""
+    job=next((j for j in c.RUNNING.values() if args.get('context') and j.peer_context==args['context']),None)
+    sender=ALIASES.index(called(args['sender'])) if not job and args.get('sender') and called(args['sender']) in ALIASES else None
+    if args.get('do')=='list':return themes.listing()
+    result=themes.change(args,job.agent if job else sender)
+    return dict(theme=result['theme'],adjusted=result['moved'])
+
 def transport(args):
     if not isinstance(args,dict):raise ValueError('Invalid peer request.')
     op=args.get('op')
+    if op=='theme':return restyle(args)
     if op=='status':
         with c.database() as db:return result(db,receipt_id(args.get('receipt')))
     files=unpack(args.get('files',[])) if op=='send' else []

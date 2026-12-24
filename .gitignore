@@ -2,6 +2,8 @@
 *
 !/.gitignore
 !/.gitattributes
+!/AGENTS.md
+!/INSTALL.md
 !/README.md
 !/README.zh-CN.md
 !/Start Asterhall.bat
@@ -13,6 +15,7 @@
 !/docs/hall.png
 !/docs/messages.png
 !/docs/post.png
+!/docs/themes.png
 !/docs/asterhall.mp4
 !/docs/zh/
 !/docs/zh/asterhall.mp4
@@ -22,6 +25,7 @@
 !/docs/zh/hall.png
 !/docs/zh/messages.png
 !/docs/zh/post.png
+!/docs/zh/themes.png
 !/examples/
 !/examples/default.json
 !/examples/team.json
@@ -81,6 +85,7 @@
 !/Workspace/signals.py
 !/Workspace/sprites.js
 !/Workspace/squad.js
+!/Workspace/squad.py
 !/Workspace/test_acp.py
 !/Workspace/test_alerts.py
 !/Workspace/test_chatfiles.py
@@ -98,10 +103,16 @@
 !/Workspace/test_sessions.py
 !/Workspace/test_setup.py
 !/Workspace/test_team.py
+!/Workspace/test_themes.py
 !/Workspace/test_thread_guides.py
 !/Workspace/test_tray.py
 !/Workspace/test_work_review.py
 !/Workspace/test_work_tools.py
+!/Workspace/themes.css
+!/Workspace/themes.js
+!/Workspace/themes.json
+!/Workspace/themes.py
+!/Workspace/test_squad.py
 !/Workspace/tray.py
 !/Workspace/ui.css
 !/Workspace/voice.js
@@ -110,11 +121,14 @@
 !/Workspace/skills/
 !/Workspace/skills/asterhall-install/
 !/Workspace/skills/asterhall-peer/
+!/Workspace/skills/asterhall-theme/
 !/Workspace/skills/asterhall-*/SKILL.md
 !/Workspace/skills/asterhall-*/agents/
 !/Workspace/skills/asterhall-*/agents/openai.yaml
 !/Workspace/skills/asterhall-peer/scripts/
 !/Workspace/skills/asterhall-peer/scripts/asterhall_peer.py
+!/Workspace/skills/asterhall-theme/scripts/
+!/Workspace/skills/asterhall-theme/scripts/asterhall_theme.py
 
 # Keep installations, working copies, private artwork and agent state local.
 AsterhallData/

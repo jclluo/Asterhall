@@ -1,0 +1,54 @@
+/* Theme tokens. A theme sets the six base colours on <html>; everything else is derived from them here. */
+:root{
+ color-scheme:dark;
+ --ground:#181931;--panel:#22233c;--fg:#eeeff8;--accent:#e9d7aa;--mint:#84d8c8;--rose:#f29a8e;--on-accent:#1d1b33;
+ /* Surfaces get darker towards the pit and lighter towards the edge. */
+ --pole:#fff;--shade:#000;--bright:#fff;
+ --pit:color-mix(in oklab,var(--ground) 72%,#000);--well:color-mix(in oklab,var(--ground) 86%,#000);--side:color-mix(in oklab,var(--ground) 95%,#000);
+ --bar:color-mix(in oklab,var(--ground) 70%,var(--panel));--rail:color-mix(in oklab,var(--ground) 40%,var(--panel));
+ --raise:color-mix(in oklab,var(--panel) 96.5%,#fff);--high:color-mix(in oklab,var(--panel) 89%,#fff);--edge:color-mix(in oklab,var(--panel) 85%,#fff);
+ --fg2:color-mix(in oklab,var(--fg) 90%,var(--ground));--fg3:color-mix(in oklab,var(--fg) 80%,var(--ground));
+ --soft:color-mix(in oklab,var(--fg) 68%,var(--ground));--dim:color-mix(in oklab,var(--fg) 58%,var(--ground));
+ --cream:color-mix(in oklab,var(--fg) 45%,var(--accent));--cream2:color-mix(in oklab,var(--cream) 90%,var(--ground));
+ --brass:color-mix(in oklab,var(--accent) 87%,#000);
+ --mint2:color-mix(in oklab,var(--mint) 70%,var(--fg));--leaf:color-mix(in oklab,var(--mint) 22%,var(--ground));
+ --rose2:color-mix(in oklab,var(--rose) 60%,var(--fg));--blush:color-mix(in oklab,var(--rose) 17%,var(--ground));
+ --amber:#ffce94;--danger:#7a3640;--on-danger:#ffe8ed;
+ --fill:color-mix(in srgb,var(--pole) 3.5%,transparent);--hover:color-mix(in srgb,var(--pole) 5%,transparent);
+ --line:color-mix(in srgb,var(--pole) 7.5%,transparent);--border:color-mix(in srgb,var(--pole) 11.5%,transparent);
+ --radius:calc(14px*var(--round));--round:1;
+ --words:"Segoe UI Variable Text","Segoe UI",system-ui,"Microsoft YaHei",sans-serif;
+ --display:"Sitka Display","Sitka Text",Georgia,"Microsoft YaHei",serif
+}
+/* Light themes: overlays darken, wells brighten and text derives from ink. */
+:root[data-scheme=light]{
+ color-scheme:light;
+ --pole:var(--fg);--shade:color-mix(in oklab,var(--fg) 60%,transparent);--bright:color-mix(in oklab,var(--fg) 88%,#000);
+ --pit:color-mix(in oklab,var(--fg) 55%,transparent);--well:color-mix(in oklab,var(--panel) 72%,#fff);--side:color-mix(in oklab,var(--ground) 96%,var(--fg));
+ --raise:color-mix(in oklab,var(--panel) 95%,var(--fg));--high:color-mix(in oklab,var(--panel) 89%,var(--fg));--edge:color-mix(in oklab,var(--panel) 82%,var(--fg));
+ --soft:color-mix(in oklab,var(--fg) 74%,var(--ground));--dim:color-mix(in oklab,var(--fg) 66%,var(--ground));
+ --cream:color-mix(in oklab,var(--fg) 78%,var(--accent));--brass:var(--accent);
+ --leaf:color-mix(in oklab,var(--mint) 16%,var(--panel));--blush:color-mix(in oklab,var(--rose) 12%,var(--panel));
+ --mint2:color-mix(in oklab,var(--mint) 82%,var(--fg));--rose2:color-mix(in oklab,var(--rose) 82%,var(--fg));
+ --amber:#8f5310;--danger:#a63f45;--on-danger:#fff;
+ --fill:color-mix(in srgb,var(--pole) 4%,transparent);--hover:color-mix(in srgb,var(--pole) 7%,transparent);
+ --line:color-mix(in srgb,var(--pole) 12%,transparent);--border:color-mix(in srgb,var(--pole) 19%,transparent)
+}
+/* Lettering for headings. Chinese has its own set, since most of these faces have no Chinese glyphs. */
+:root[data-lettering=modern]{--display:"Segoe UI Variable Display","Segoe UI",system-ui,"Microsoft YaHei",sans-serif}
+:root[data-lettering=literary]{--display:"Palatino Linotype","Book Antiqua",Constantia,Georgia,serif}
+:root[data-lettering=engraved]{--display:Constantia,Cambria,Georgia,serif}
+:root[data-lettering=technical]{--display:Bahnschrift,"Segoe UI",sans-serif}
+:root:lang(zh){--display:"Sitka Display",Georgia,"Noto Serif SC","Source Han Serif SC","Microsoft YaHei",serif}
+:root[data-lettering=modern]:lang(zh){--display:"Segoe UI Variable Display","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif}
+:root[data-lettering=literary]:lang(zh){--display:"Palatino Linotype",Georgia,KaiTi,STKaiti,"Microsoft YaHei",serif;font-synthesis-weight:none}
+:root[data-lettering=engraved]:lang(zh){--display:Constantia,Georgia,"Noto Serif SC",SimSun,"Microsoft YaHei",serif}
+:root[data-lettering=technical]:lang(zh){--display:Bahnschrift,DengXian,"Microsoft YaHei",sans-serif}
+.brand ellipse{stroke:var(--accent)}.brand ellipse+ellipse{stroke:color-mix(in oklab,var(--accent) 74%,var(--ground))}.brand circle{fill:var(--bright)}
+/* Projects and agents bring their own tint. Light themes use a deeper shade of it wherever it colours text or thin lines. */
+:root [style*="--hue"]{--tone:var(--hue)}
+:root[data-scheme=light] [style*="--hue"]{--tone:oklch(from var(--hue) min(l,.5) c h)}
+:root[data-scheme=light] :is(.resident small,.picked span){color:oklch(from var(--t) min(l,.5) c h)}
+:root[data-scheme=light] :is(.readBar i:not(.rest),.partPick i,.readRow summary i){background:oklch(from var(--c) min(l,.66) c h)}
+/* Project covers are pictures, so what lies on them stays light on dark. */
+:root[data-scheme=light] :is(.worldBanner,.land){--fg:#f3f3fa;--bright:#fff;--pole:#fff;--shade:#000;--ground:#17182c;--pit:#0d0e1c;--well:#14152a;--bar:#1c1d36;--rail:#1f203a}

@@ -6,9 +6,9 @@
 A line counts only outside code fences. Everything here is agent-authored data, never authority.
 """
 import re
-from profiles import BOTS
+from profiles import ACTIVE, BOTS
 
-VERBS = ('ask', 'block', 'answer', 'tell', 'decide', 'fact', 'task', 'done', 'handoff')
+VERBS = ('ask', 'block', 'answer', 'tell', 'decide', 'fact', 'task', 'done', 'handoff', 'theme')
 LINE = re.compile(r'^\s*(?:[-*]\s+)?`?::(' + '|'.join(VERBS) + r')\b([^|\n]*)\|\s*(.+?)\s*`?\s*$', re.I)
 REF = re.compile(r'#?\b([QTDF])(\d{1,6})\b', re.I)
 LIMIT = 16
@@ -19,9 +19,9 @@ EVERYONE = 'all'
 
 
 def words():
-    """Every way to name an agent, longest first so 'Ann Lee' wins over 'Ann'."""
-    names = [(word.casefold(), i) for i, b in enumerate(BOTS) for word in (b['name'], b['alias'], b['id'])]
-    return sorted(names, key=lambda item: -len(item[0]))
+    """Every way to name an agent, longest first so 'Ann Lee' wins over 'Ann'. Earlier names still reach the same agent."""
+    names = [(word.casefold(), i) for i, b in enumerate(BOTS) for word in (b['name'], b['alias'], b['id'], *b.get('former', []))]
+    return sorted(names, key=lambda item: (-len(item[0]), item[1] not in ACTIVE))
 
 
 def recipient(raw):
@@ -43,15 +43,15 @@ def parse(line):
         return None
     verb, target, text = match[1].lower(), match[2], match[3].strip()
     ref = REF.search(target)
-    limit = HANDOFF if verb == 'handoff' else SIZE
+    limit = HANDOFF if verb in ('handoff', 'theme') else SIZE
     if len(text) > limit:
         text = text[:limit - 1].rstrip() + '…'
     return dict(verb=verb, to=recipient(target), text=text,
                 ref=(ref[1].upper(), int(ref[2])) if ref else None)
 
 
-def extract(text):
-    """Split a reply into what people read and the lines Asterhall files."""
+def extract(text, verbs=None):
+    """Split a reply into what people read and the lines Asterhall files, optionally only some kinds of line."""
     kept, found, fence = [], [], None
     for line in text.splitlines():
         mark = re.match(r'^\s*(`{3,}|~{3,})', line)
@@ -61,7 +61,7 @@ def extract(text):
             elif mark[1][0] == fence:
                 fence = None
         item = parse(line) if fence is None and not mark else None
-        if item is None:
+        if item is None or verbs and item['verb'] not in verbs:
             # Blank lines collapse in prose. Code keeps every line it came with.
             if line or fence is not None or not kept or kept[-1]:
                 kept.append(line)

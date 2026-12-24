@@ -4,7 +4,7 @@ const projectById=id=>hub.projects?.find(p=>p.id===id);
 const activeProject=()=>projectPage?projectById(projectPage):!isHome&&current?.connected?projectById(current.project):null;
 const agentSetting=(i,p=activeProject())=>p?.settings?.[i]||hub.settings[i];
 const projectPath=t=>projectById(t.project)?.folder||'Projects\\Workbench';
-const teamFor=t=>projectById(t.project)?.team||team.map((_,i)=>i);
+const teamFor=t=>projectById(t.project)?.team||squadSlots();
 const roomsOf=p=>hub.rooms.filter(t=>t.project===p.id&&!t.archived);
 const projectJobs=p=>hub.jobs.filter(j=>roomsOf(p).some(t=>t.id===j.thread));
 const mostRecent=t=>feedFor(t.id).at(-1)?.ts||t.created||0;
@@ -15,12 +15,13 @@ function navProjects(){
  const groups=hub.rooms.filter(t=>t.member==null&&!t.archived);
  $('#threads').innerHTML=hub.projects.map(p=>{
    const rooms=groups.filter(t=>t.project===p.id);
-   return `<div class="projectBranch" style="--tone:${worlds[p.theme].accent}">
+   return `<div class="projectBranch" style="--hue:${worlds[p.theme].accent}">
     ${btn('project:'+p.id,p.title,'',`<i class="projectGlyph">${icon('layers')}</i><span>${esc(p.title)}</span>${hub.pulse?.[p.id]?.mine?say`<small class="navBadge" title="Questions for you">${hub.pulse[p.id].mine}</small>`:''}${icon('go')}`,chosen===p?'chosen':'')}
     ${chosen===p?`<div class="branchItems">${rooms.sort(recentFirst).map(navRoom).join('')}${btn('newIn:'+p.id,say('New conversation'),'plus',say('New chat'))}</div>`:''}</div>`
  }).join('');
- $('#generalChats').innerHTML=say`${groups.filter(t=>!projectById(t.project)).sort(recentFirst).map(navRoom).join('')}<details class="archives" data-branch="legacy" ${open.includes('legacy')?'open':''}><summary>Archive & local chats</summary>${[...hub.rooms.filter(t=>t.archived),...custom,...builtins].map(navRoom).join('')}</details>`;
- $('#members').innerHTML=team.map((p,i)=>{
+ $('#generalChats').innerHTML=say`${groups.filter(t=>!projectById(t.project)).sort(recentFirst).map(navRoom).join('')}<details class="archives" data-branch="legacy" ${open.includes('legacy')?'open':''}><summary>Archive & local chats</summary>${[...hub.rooms.filter(t=>t.archived||team[t.member]?.removed),...custom,...builtins].map(navRoom).join('')}</details>`;
+ $('#members').innerHTML=squadSlots().map(i=>{
+   const p=team[i];
    const d=hub.rooms.filter(t=>t.member===i&&!t.archived).sort(recentFirst);
    const selected=!isHome&&current.member===i;
    return `<details data-branch="member${i}" ${selected||open.includes('member'+i)?'open':''}>
@@ -50,7 +51,7 @@ function projectBoard(){
      ${btn('projectEdit',say('New project'),'plus',say('New project'),'primary')}</div>
      <div class="libraryGrid">${hub.projects.map(card=>{
       const jobs=projectJobs(card).length,rooms=roomsOf(card).sort(recentFirst);
-      return `<button class="projectTile" data-action="project:${card.id}" style="--tone:${worlds[card.theme].accent}">
+      return `<button class="projectTile" data-action="project:${card.id}" style="--hue:${worlds[card.theme].accent}">
         <div class="land">${projectArt(card)}<span class="tileStatus ${jobs?'busy':''}">${jobs?say`${jobs} working`:worlds[card.theme].name}</span></div>
         <div class="tileText"><h2>${esc(card.title)}${icon('arrow')}</h2>
         <div><span class="miniTeam">${card.team.slice(0,4).map(i=>avatar(i)).join('')}${card.team.length>4?' +'+(card.team.length-4):''}</span><span>${count(rooms.length,'chat')}</span><span>${tileNote(card)}</span></div></div></button>`
@@ -109,7 +110,7 @@ function conversationForm(key,member=null,existing=null,focusGuide=false){
  closeNav();
  const project=projectById(key);
  if(!existing&&member!=null&&project&&!project.team.includes(member))key='Workbench';
- const picker=say`<option value="">Group chat</option>${team.map((p,i)=>say`<option value="${i}" ${i===member?'selected':''}>Direct · ${p.name}</option>`).join('')}`;
+ const picker=say`<option value="">Group chat</option>${team.map((p,i)=>p.removed&&i!==member?'':say`<option value="${i}" ${i===member?'selected':''}>Direct · ${p.name}</option>`).join('')}`;
  dialog(existing?say('Conversation settings'):say('New conversation'),say`<form id="chatSetup" class="catalogForm">
  <label>Name<input required maxlength="70" id="chatName" autocomplete="off" placeholder="Conversation title" value="${esc(existing?.title||'')}"></label>
  <div class="chatProperties">
@@ -177,7 +178,7 @@ async function coverFromUpload(file){
  }finally{img.close()}
 }
 function editProject(id){
- const saved=projectById(id),active=saved?.team||team.map((_,i)=>i);
+ const saved=projectById(id),active=saved?.team||squadSlots();
  let cover,theme=saved?.theme||'asterhall';
  dialog(saved?say('Edit project'):say('New project'),say`<form id="projectSetup" class="catalogForm">
  <div id="artPreview" class="land"></div>
@@ -188,7 +189,7 @@ function editProject(id){
  ${saved?`<small>${esc(saved.folder)}</small>`:say`<label>Location<select id="folderKind"><option value="new">New folder in Asterhall</option><option value="linked">Link an existing folder</option></select></label>
  <div id="chooseLocation" hidden><div><input id="projectFolder" aria-label="Folder path" placeholder="Paste an absolute folder path"><button id="browse" type="button">Browse…</button></div>
  <small>Work edits this folder directly. Choose a trusted project folder. No files are moved.</small></div>`}
- <fieldset><legend>Project team</legend>${team.map((p,i)=>`<label>${avatar(i)}${p.name}<input type="checkbox" name="staff" value="${i}" ${active.includes(i)?'checked':''}></label>`).join('')}</fieldset>
+ <fieldset><legend>Project team</legend>${squadSlots().map(i=>[team[i],i]).map(([p,i])=>`<label>${avatar(i)}${p.name}<input type="checkbox" name="staff" value="${i}" ${active.includes(i)?'checked':''}></label>`).join('')}</fieldset>
  <small>Open a teammate’s card in this project to set its model and thinking effort.</small><div role="alert" class="issue"></div>
  <button type="submit" class="primary">${saved?say('Save changes'):say('Create project')}</button></form>`);
  const form=$('#projectSetup'),error=form.querySelector('.issue'),preview=$('#artPreview'),submit=form.querySelector('.primary'),title=$('#projectTitle');
@@ -237,7 +238,7 @@ function updateProjectBadge(){
  const head=$('#heading');
  head.querySelector('.projectBadge')?.remove();
  if(isHome||!current.connected)return;
- $('#room').style.setProperty('--tone',p?worlds[p.theme].accent:'#c0afff');
+ $('#room').style.setProperty('--hue',p?worlds[p.theme].accent:'#c0afff');
  head.querySelector('.local')?.remove();
  head.insertAdjacentHTML('beforeend',btn(p?'project:'+p.id:'moveChat',p?say`Open ${p.title}`:say('Assign a project'),'layers','<span>'+esc(p?.title||say('No project'))+'</span>','projectBadge'));
 }

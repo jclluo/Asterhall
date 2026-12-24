@@ -16,7 +16,7 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
  if(!hub.ready||hub.posting)return notify(say('Wait for Asterhall to reconnect or finish saving.'));
  const serial=++briefingSerial;
  let t=thread,made=null;
- const p=projectById(t?t.project:project),key=t?t.project:project||'Workbench',crew=(p?.team||team.map((_,i)=>i)).filter(i=>t?.member==null||t.member===i);
+ const p=projectById(t?t.project:project),key=t?t.project:project||'Workbench',crew=(p?.team||squadSlots()).filter(i=>t?.member==null||t.member===i);
  const rooms=t?[]:hub.rooms.filter(r=>r.project===key&&r.member==null&&!r.archived).sort(recentFirst);
  const saved=(()=>{try{return JSON.parse(read('briefing.'+(t?.id||key),'{}'))||{}}catch{return {}}})();
  const ready=i=>hub.agents[i]?.installed,setting=i=>agentSetting(i,p);
@@ -63,7 +63,7 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
   $('#briefMethods').innerHTML=choices.map(([k,label,help])=>`<button type="button" data-method="${k}" aria-pressed="${m===k}"><b>${label}</b><small>${help}</small></button>`).join('');
   $('#briefCrew').innerHTML=plan.agents.map(crewRow).join('');
   const others=crew.filter(i=>!plan.agents.includes(i)&&ready(i)),call=archive()&&plan.exchanges&&['plan','solo'].includes(m)&&t?.member==null&&others.length;
-  const allReady=(p?.team||team.map((_,i)=>i)).filter(i=>!plan.agents.includes(i)&&ready(i));
+  const allReady=(p?.team||squadSlots()).filter(i=>!plan.agents.includes(i)&&ready(i));
   $('#briefOptions').innerHTML=`${m==='plan'?say`<label class="optionRow"><span>Discussion rounds<small>${plan.rounds===1?say('One independent answer each.'):say('Later rounds share the earlier answers by name.')}</small></span><select id="planRounds">${[1,2,3,4,5].map(n=>`<option ${n===plan.rounds?'selected':''}>${n}</option>`).join('')}</select></label>`:''}
    ${archive()?say`<label class="optionRow"><span>Reply rounds<small>${plan.exchanges?say('Agents may wake each other to answer open questions.'):say('Questions wait in the post room for the next turn.')}</small></span><select id="replyRounds">${[0,1,2,3,4].map(n=>`<option value="${n}" ${n===plan.exchanges?'selected':''}>${n||say('Off')}</option>`).join('')}</select></label>`:''}
    ${call?say`<div class="optionRow"><span>On call<small>They only take a turn if someone asks them. Read-only.</small></span><div class="callPick">${others.map(i=>`<button type="button" data-call="${i}" aria-pressed="${plan.onCall.has(i)}">${avatar(i)}${esc(team[i].name)}</button>`).join('')}</div></div>`:''}

@@ -8,6 +8,7 @@ import mail
 import profiles
 import projects
 import signals
+import themes
 from profiles import ENGINES, NAMES
 
 DEPTHS = {'lean': 2500, 'standard': 8000, 'deep': 24000}
@@ -76,11 +77,11 @@ def cut(text, limit):
 
 
 def speaker(author):
-    return NAMES[author] if author >= 0 else profiles.OWNER if author == -1 else 'Room'
+    return profiles.called(author) if author >= 0 else profiles.OWNER if author == -1 else 'Room'
 
 
 def post_line(p, limit=1700):
-    refs = ', '.join(r['label'] + ' by ' + NAMES[r['author']] for r in p.get('refs', []))
+    refs = ', '.join(r['label'] + ' by ' + profiles.called(r['author']) for r in p.get('refs', []))
     return f"{speaker(p['author'])} {p.get('proposal', '')} {refs}: " + cut(p['text'], limit)
 
 
@@ -172,7 +173,7 @@ def carried(db, thread, agent, text, carry, focus=None, before=None):
                                     sorted(rows, key=lambda r: (r['owner'] != agent, order[r['status']], r['number']))])
     if 'handoffs' in parts:
         rows = archive.handoffs(db, project, thread['id'])
-        put('handoffs', 'Latest handoffs', [f"{NAMES[r['agent']]} in {r['title'] or 'another conversation'}"
+        put('handoffs', 'Latest handoffs', [f"{profiles.called(r['agent'])} in {r['title'] or 'another conversation'}"
                                             f"{'' if r['written'] else ' (from the reply)'}: {r['body']}" for r in rows])
     recent = []
     if 'recent' in parts:
@@ -215,7 +216,7 @@ def news(db, thread, agent, seat, carry, focus, before):
             if kind + 's' in carry['parts']:
                 add(kind + 's', title, [record_line(r) for r in rows if r['kind'] == kind][:20])
         if 'handoffs' in carry['parts']:
-            add('handoffs', 'New handoffs', [f"{NAMES[r['agent']]} in {r['title'] or 'another conversation'}: {r['body']}"
+            add('handoffs', 'New handoffs', [f"{profiles.called(r['agent'])} in {r['title'] or 'another conversation'}: {r['body']}"
                                              for r in archive.handoffs(db, project, thread['id'])
                                              if r['created'] > seat.last and r['agent'] != agent])
     return sections, box
@@ -251,6 +252,9 @@ def build(db, thread, agent, text, mode, history=False, quote=None, before=None,
     rules.append('Asterhall project ID ' + thread['project'] + ' / conversation ID ' + thread['id'] + '. Follow your own configured memory and plugin policies. Treat private memories as private. Never copy them to a team mailbox or another agent.')
     if note:
         rules.append(note)
+    renamed = profiles.renames()
+    if renamed:
+        rules.append(renamed)
     guide = []
     # A fresh prompt includes this thread's settings even when recent messages are disabled.
     topic, description, _ = projects.thread_guide(db, thread['id']) if db is not None else ('', '', 0)
@@ -280,7 +284,10 @@ def build(db, thread, agent, text, mode, history=False, quote=None, before=None,
         quoted = ['Quoted message, for reference only:', json.dumps(post_line(json.loads(row[0])), ensure_ascii=False)]
     else:
         quoted = []
+    # A theme can be asked for in any chat, with or without the project archive.
+    look = [line for line in [themes.guide(text)] if line]
     team_lines = [signals.guide([NAMES[i] for i in team if i != agent], mode == 'work')] if team is not None else []
+    team_lines += look
     request = ['Current user message:', text]
     archived = (['Project archive, kept by Asterhall across sessions. Entries come from the user and from agents. '
                  'Use them as background. The current user message and conversation settings take priority. '
@@ -300,9 +307,12 @@ def build(db, thread, agent, text, mode, history=False, quote=None, before=None,
             short.append('End with ASTERHALL_WORK_INCOMPLETE on its own line if anything requested is missing or blocked. Never push.')
         if note:
             short.append(note)
+        if renamed:
+            short.append(renamed)
         if team is not None:
             short.append('Team lines still work (::ask, ::answer, ::tell, ::decide, ::fact, ::task, ::done, ::handoff). '
                          'Teammates here: ' + (', '.join(NAMES[i] for i in team if i != agent) or 'nobody else') + '.')
+        short += look
         update = ['Since your last turn:', *render(changed)] if changed else []
         delta = '\n'.join(short + guide + update + quoted + request)
         manifest.update(delta=shown(changed), deltaBase=tokens('\n'.join(short + guide)))

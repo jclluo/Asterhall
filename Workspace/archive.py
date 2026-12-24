@@ -135,14 +135,15 @@ def save(db, project, team, args):
         raise ValueError('Choose an available status.')
     title = text(args.get('title', ''), 'title', 900, True)
     body = text(args.get('body', ''), 'details', 6000)
-    owner = args.get('owner')
-    if owner is not None and (type(owner) != int or owner not in team):
+    key, owner = args.get('id'), args.get('owner')
+    # A task can keep an owner who has since left the team.
+    keeps = key and owner is not None and owner == get(db, key)['owner']
+    if owner is not None and not keeps and (type(owner) != int or owner not in team):
         raise ValueError('Choose a member of this project team.')
     depends = args.get('depends', [])
     known = {r['id']: r for r in records(db, project, 'task')}
     if not isinstance(depends, list) or len(depends) > 12 or any(d not in known for d in depends):
         raise ValueError('Choose earlier tasks from this project.')
-    key = args.get('id')
     if key and loops(known, key, depends):
         raise ValueError('These tasks would wait on each other. Remove one link.')
     if not key:
@@ -217,4 +218,4 @@ def pulse(db):
 
 
 def names(slot):
-    return profiles.OWNER if slot == -1 else profiles.NAMES[slot]
+    return profiles.OWNER if slot == -1 else profiles.called(slot)

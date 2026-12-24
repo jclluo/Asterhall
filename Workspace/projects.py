@@ -35,7 +35,7 @@ def setup(db,projects):
 def catalog(db):
     rows=db.execute("""select id,title,folder,theme,team,settings,rev,linked,cover is not null as custom
                        from asterhall_projects order by rowid""")
-    return [dict(dict(r),team=json.loads(r['team']),settings=json.loads(r['settings'])) for r in rows]
+    return [dict(dict(r),team=team(r),settings=json.loads(r['settings'])) for r in rows]
 
 def get(db,key):
     if key==GENERAL:return None
@@ -53,11 +53,13 @@ def root(db,projects,key):
     return path
 
 def team(row):
-    return json.loads(row['team']) if row else list(profiles.SLOTS)
+    # A removed bot stays listed in the stored team, so bringing it back restores its projects.
+    return [i for i in json.loads(row['team']) if i in profiles.ACTIVE] if row else list(profiles.ACTIVE)
 
 def allowed(row,agent):
     if agent is None:return
     if type(agent)!=int or agent not in profiles.SLOTS:raise ValueError('Choose an agent.')
+    if agent not in profiles.ACTIVE:raise ValueError(profiles.NAMES[agent]+' was removed from the squad.')
     if row and agent not in json.loads(row['team']):raise ValueError('Add this agent to the project team first.')
 
 def settings(db,row):
@@ -99,7 +101,7 @@ def save(db,args,projects):
     team=args.get('team')
     if not 0<len(title)<=70:raise ValueError('Enter a project name up to 70 characters.')
     if theme not in THEMES:raise ValueError('Choose an environment.')
-    if (not isinstance(team,list) or not team or any(type(i)!=int or i not in profiles.SLOTS for i in team)
+    if (not isinstance(team,list) or not team or any(type(i)!=int or i not in profiles.ACTIVE for i in team)
         or len(team)!=len(set(team))):raise ValueError('Choose at least one team member.')
     cover=args.get('cover')
     if cover is not None and cover!='':
@@ -112,6 +114,7 @@ def save(db,args,projects):
     if key:
         old=get(db,key)
         if not old or old['rev']!=args.get('rev'):raise ValueError('Project changed. Reopen its settings.')
+        team=team+[i for i in json.loads(old['team']) if i not in profiles.ACTIVE]
         db.execute('update asterhall_projects set title=?,theme=?,team=?,rev=rev+1 where id=?',
                    (title,theme,json.dumps(team),key))
     else:

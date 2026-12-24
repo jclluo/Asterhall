@@ -12,9 +12,12 @@ import time
 import uuid
 
 PORT=41882
-root=Path(__file__).resolve().parents[3]
-if root.name=='Workspace' and (root/'asterhall-port.txt').is_file():
-    PORT=int((root/'asterhall-port.txt').read_text(encoding='ascii'))
+here=Path(__file__).resolve()
+if here.parents[3].name=='Workspace' and (here.parents[3]/'asterhall-port.txt').is_file():
+    PORT=int((here.parents[3]/'asterhall-port.txt').read_text(encoding='ascii'))
+elif (here.parents[1]/'installation.json').is_file():
+    # A copy saved with "setup_asterhall.py skills" knows its installation.
+    PORT=int(json.loads((here.parents[1]/'installation.json').read_text(encoding='utf8'))['port'])
 PROFILE={'.codex':'codex','.claude':'claude','config':'antigravity','.dsh':'deepseek'}
 LIMIT=64*1024*1024
 

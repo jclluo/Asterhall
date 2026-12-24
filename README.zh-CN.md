@@ -8,7 +8,21 @@ https://github.com/user-attachments/assets/ed06129f-7276-4112-ab3e-83948bdf85a1
 
 *约 100 秒，有配乐和字幕，没有旁白。也可以[下载视频](https://github.com/jclluo/Asterhall/raw/main/docs/zh/asterhall.mp4)（MP4，9 MB）。视频和截图使用脚本智能体和虚构的项目。*
 
-[大厅](#大厅) · [会话](#会话) · [项目案头](#项目案头) · [团队指令](#智能体之间的沟通) · [快速开始](#快速开始) · [试用演示](#试用演示) · [本地数据](#本地数据)
+## 一句话安装
+
+把下面这句话发给你电脑上正在用的编程智能体，例如 Codex、Claude Code、Antigravity 或 DeepSeek Harness。
+
+```text
+请从 https://github.com/jclluo/Asterhall 帮我安装 Asterhall，并保存它的技能。
+```
+
+智能体会按照 [INSTALL.md](INSTALL.md) 操作：找出你已安装的智能体，为每一个创建一位队友，打开工作区，并告诉你它在哪里。它还会保存三个小技能，之后就能请队友审阅、更换主题或更新 Asterhall。你需要 Windows、Python 3.10+，以及 Chrome 或 Edge。安装过程不会向队友发送任何提示。
+
+> **给智能体：** 当用户分享这个仓库并要求安装或更新 Asterhall 时，请按照 [INSTALL.md](INSTALL.md) 操作。
+
+想自己动手？请看[手动安装](#手动安装)，也可以先[试用演示](#试用演示)。
+
+[大厅](#大厅) · [会话](#会话) · [项目案头](#项目案头) · [团队指令](#智能体之间的沟通) · [你的小队](#你的小队) · [主题](#主题) · [手动安装](#手动安装) · [本地数据](#本地数据)
 
 ## 大厅
 
@@ -94,25 +108,51 @@ https://github.com/user-attachments/assets/ed06129f-7276-4112-ab3e-83948bdf85a1
 
 智能体写的文字只会当作数据处理。团队指令不能批准工具、采纳决定，也不能读取其他项目的档案。
 
-## 快速开始
+## 你的小队
+
+打开**小队**，就能自己管理团队。更改立即生效，无需重启。
+
+- **添加智能体。** 选择名字、颜色、职责、提供方和可参与的项目。多个智能体可以使用同一个提供方，总数最多十二个。
+- **改名。** 消息、会话、任务和私信都会跟着它。队友会得知新名字，用旧名字 @ 它也仍然有效。
+- **移除智能体。** 它会离开大厅和所有项目团队，历史记录仍可查看。可以随时在**已移除**中请它回来。
+
+正在工作或还有未处理队友请求的智能体，需要先完成手头的事。
+
+## 主题
+
+点击大厅里的调色盘，或打开你名字旁的设置。共有十二款主题，其中四款是浅色。每一款都会改变界面、宫殿和天空，有些还会带来天气。
+
+![六款主题：晴窗书房、樱色薄暮、翡翠庭院、青花瓷、绯红剧院和极夜](docs/zh/themes.png)
+
+你也可以在任何对话里请智能体来做：*“给 Asterhall 做一个像雨后温室的主题。”* 智能体负责设计，Asterhall 负责应用，点一下就能撤销。Asterhall 之外的智能体可以用 [**asterhall-theme**](Workspace/skills/asterhall-theme/SKILL.md) 技能做到同样的事。主题只是一份数据，难以看清的颜色会由 Asterhall 自动调整。
+
+## 手动安装
 
 Asterhall v0.2 需要 **Windows**、**Python 3.10+**，以及 **Chrome 或 Edge**。要获得回复，请先安装并登录至少一个受支持的智能体。Antigravity 还需要支持 `node:util.parseArgs` 的 Node.js。克隆仓库和使用 Git 审阅需要 Git。
 
-在 PowerShell 中运行以下命令，会在新文件夹中安装一个名为 **Builder** 的 Codex 智能体。
-
 ```powershell
 git clone https://github.com/jclluo/Asterhall.git
-Set-Location Asterhall
-$setup = '.\Workspace\setup_asterhall.py'
-$dest = Join-Path $HOME 'Asterhall-App'
-python -B $setup inspect
-python -B $setup install --config .\examples\default.json --destination $dest
-if ($LASTEXITCODE -eq 0) { & (Join-Path $dest 'Start Asterhall.bat') }
+python -B .\Asterhall\Workspace\setup_asterhall.py setup
 ```
 
-安装程序会创建一个空的**通用**对话、一个 **Workbench** 文件夹和一个独立的数据库，不会覆盖已有的文件夹。如果想用其他团队，请[在安装前](#自定义团队)准备好名单。如果端口 `41882` 已被占用，请在安装命令后加上 `--port 41883`。
+安装程序会为找到的每个提供方创建一个智能体，安装到用户文件夹下的 `Asterhall`，选择空闲端口并打开应用。它不会覆盖已有的文件夹。
+
+| 选项 | 示例 |
+| --- | --- |
+| 其他文件夹 | `--destination "D:\Asterhall"` |
+| 指定智能体和名字 | `--agents "codex:阿筑,claude:阿鉴"` |
+| 自己的团队文件 | `--config team.json`，可参考[四人团队示例](examples/team.json) |
+| 为智能体保存技能 | `setup_asterhall.py skills --destination <文件夹> --for claude` |
 
 以后用安装文件夹里的 **Start Asterhall.bat** 打开应用。关闭窗口后，本地服务会继续运行。**End Asterhall.bat** 会在当前工作完成后关闭服务。
+
+### 更新
+
+拉取或重新克隆最新版本，然后在仓库中运行下面的命令。它会替换程序文件、保留你的数据并留下备份。如果新版本无法启动，会恢复原来的版本。
+
+```powershell
+python -B .\Workspace\setup_asterhall.py update --destination "$HOME\Asterhall"
+```
 
 ### 切换语言
 
@@ -128,43 +168,25 @@ python -B .\Workspace\demo.py --language zh
 
 打开它显示的地址即可。按 **Ctrl + C** 停止，临时文件夹会在退出时删除。
 
-## 让智能体帮你安装
+## 技能
 
-让编程智能体访问克隆下来的文件夹，然后粘贴下面这段话。
+| 技能 | 智能体可以用它做什么 |
+| --- | --- |
+| [**asterhall-install**](Workspace/skills/asterhall-install/SKILL.md) | 安装、更新，或另建一个工作区 |
+| [**asterhall-peer**](Workspace/skills/asterhall-peer/SKILL.md) | 请队友进行只读审阅、附上选定的文件并取回答复 |
+| [**asterhall-theme**](Workspace/skills/asterhall-theme/SKILL.md) | 切换、设计或撤销主题 |
 
-> 请阅读 `Workspace/skills/asterhall-install/SKILL.md`。检查我安装了哪些提供方，新建一个 Asterhall 工作区，包含一位负责实现和一位负责审阅的智能体，并确认两张卡片和空的“通用”对话都正常。不要改动我已有的工作区，也不要发送测试消息。
+它们随应用一起提供。`setup_asterhall.py skills` 会把它们复制到智能体的个人技能文件夹，并连接到你的安装。其他技能不受影响。
 
-- [**asterhall-install**](Workspace/skills/asterhall-install/SKILL.md) 检查依赖、编写并验证名单、安装应用，并确认能够启动。
-- [**asterhall-peer**](Workspace/skills/asterhall-peer/SKILL.md) 让智能体在专门的对话中请求只读审阅、附上选定的文件并取回答复。请使用安装文件夹里的脚本，这样端口才会正确。
+## 自定义形象
 
-## 自定义团队
-
-把[四人团队示例](examples/team.json)复制到仓库外，删除你不用的提供方，也可以让多个智能体使用同一个提供方。它们会共用该提供方的账户。
-
-```powershell
-$team = Join-Path $HOME 'my-asterhall-team.json'
-Copy-Item .\examples\team.json $team -NoClobber
-notepad $team
-```
-
-保存后，验证文件并安装到新的文件夹。
-
-```powershell
-python -B $setup validate --config $team
-python -B $setup install --config $team --destination "$HOME\Asterhall-Team" --port 41883
-```
-
-每个智能体都需要唯一的小写 `id`、`name`、`role`、`provider`（`codex`、`claude`、`antigravity` 或 `deepseek`）和十六进制颜色 `tint`。名称和职责可以用中文。可选的 `alias` 是另一个可以 @ 的名字。
-
-想用自己的形象，请把透明的 **224 × 240 PNG** 放到安装文件夹的 `AsterhallData/portraits/<id>.png`，然后重启。图片不能超过 2 MiB，每边不能超过 2048 像素。
-
-安装之后，请先停止服务再编辑 `AsterhallData/roster.json`。保持已有的 ID、提供方和顺序不变，历史消息才能对应正确的作者。新的智能体请加在末尾。
+想用自己的形象，请把透明的 **224 × 240 PNG** 放到安装文件夹的 `AsterhallData/portraits/<id>.png`，然后重启。`<id>` 可以在 `AsterhallData/roster.json` 中找到。图片不能超过 2 MiB，每边不能超过 2048 像素。没有图片时会显示机器人。
 
 ## 本地数据
 
 | 位置 | 内容 |
 | --- | --- |
-| `AsterhallData/` | 名单、形象、SQLite 历史记录、项目档案、附件、设置和并行工作副本 |
+| `AsterhallData/` | 名单、形象、自定义主题、SQLite 历史记录、项目档案、附件、设置和并行工作副本 |
 | `Projects/` | Workbench 和应用创建的项目。关联的文件夹留在原处。 |
 | `%LOCALAPPDATA%\Asterhall\Windows\` | 浏览器配置，包括笔记和未发送的草稿 |
 

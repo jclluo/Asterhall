@@ -2,6 +2,8 @@
 const team = [];
 const spriteCache = new Map();
 const portraits = new Map();
+// Removed agents keep their place in the list, so old messages stay attributed. Pickers and the hall skip them.
+const squadSlots = () => team.flatMap((bot, i) => bot.removed ? [] : [i]);
 
 function loadPortraits() {
   portraits.clear();

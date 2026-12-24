@@ -20,11 +20,14 @@ function ownWords(p){
 const waitingTurn=j=>!!j.relay&&/^Waiting/.test(j.phase||'');
 const feedFor=id=>hub.byThread.get(id)||[];
 function pushStateData(data){
+ let squadChanged=false;
  if(data.roster){
    if(JSON.stringify(hub.roster)!==JSON.stringify(data.roster)){
-     hub.roster=data.roster;
-     team.splice(0,team.length,...data.roster.map(b=>({...b})));spriteCache.clear();loadPortraits()
+     squadChanged=!!hub.roster;hub.roster=data.roster;
+     team.splice(0,team.length,...data.roster.map(b=>({...b})));spriteCache.clear();loadPortraits();
+     hub.selected=hub.selected.filter(i=>!team[i]?.removed)
    }
+   hub.rosterStamp=data.rosterStamp;hub.models=data.models;hub.efforts=data.efforts;
    hub.owner=data.owner;
    $('.account strong').textContent=Array.from(hub.owner)[0];
    $('.account span').firstChild.textContent=hub.owner;
@@ -32,13 +35,14 @@ function pushStateData(data){
  const detected=data.liveAgents||data.agents||hub.agents;
  const agentChange=JSON.stringify(hub.agents)!==JSON.stringify(detected)||JSON.stringify(hub.settings)!==JSON.stringify(data.settings);
  hub.agents=detected;hub.settings=data.settings;
- if(data.files){hub.models=data.models;hub.efforts=data.efforts;hub.stats=data.stats;for(const f of data.files)hub.files.set(f.id,f)}
+ if(data.files){hub.stats=data.stats;for(const f of data.files)hub.files.set(f.id,f)}
  if(agentChange)$('#agentOptions')?.refreshHealth?.();
  const catalogChange=JSON.stringify(hub.projects)!==JSON.stringify(data.projects);
  hub.projects=data.projects;hub.plugins=data.plugins;
  const deskChange=['pulse','sessions','mail'].some(k=>JSON.stringify(hub[k])!==JSON.stringify(data[k]));
  for(const k of ['pulse','sessions','mail'])hub[k]=data[k];
- let roomsChanged=catalogChange;
+ if(looks.sync(data.look)){drawCards();manor.recolor()}
+ let roomsChanged=catalogChange||squadChanged;
  for(const t of data.threads){
   if(t.id==='general'&&t.title==='General')t.title=say('General');
   const existing=hub.rooms.find(c=>c.id===t.id);
@@ -51,7 +55,7 @@ function pushStateData(data){
     Object.assign(existing,t);roomsChanged=true
   }
  }
- const touched=new Set();
+ const touched=new Set(squadChanged?[current.id]:[]);
  if(JSON.stringify(hub.retries)!==JSON.stringify(data.retries)){
    for(const row of [...hub.retries,...data.retries])touched.add(row.thread);
    hub.retries=data.retries
@@ -81,7 +85,7 @@ function pushStateData(data){
 async function refreshHub(){
  if(hub.polling)return hub.polling;
  hub.polling=(async()=>{
-   const data=await api('history?after='+hub.cursor);
+   const data=await api('history?after='+hub.cursor+'&roster='+(hub.rosterStamp||''));
    const {touched,changed,roomsChanged,deskChange}=pushStateData(data);
    if(roomsChanged||deskChange){const old=$('#dest').value;navList();if(old)$('#dest').value=old}
    if(changed){drawCards();if(isHome&&!projectPage)manor.refresh();else manor.paint()}
@@ -148,6 +152,7 @@ function drawRouting(){
 }
 function pickTargets(){
  const allowed=teamFor(current).filter(i=>current.member==null||i===current.member);
+ if(team[current.member]?.removed)return notify(say`${team[current.member].name} was removed from the squad. Bring it back to talk here.`);
  if(!allowed.length)return notify(say('Add this agent to the project team or change the conversation’s project.'));
  dialog(say('Choose recipients'),say`<p>${current.member==null?say('All replies stay in this conversation.'):say('Only this agent can receive your message.')} Choose Save only to keep it local.</p>
  <form id="targetForm">${allowed.map(i=>`<label class="targetRow">${avatar(i)}<span>${team[i].name}<small>${esc(hub.agents[i].engine)} ${esc(hub.agents[i].version)}</small></span><input type="checkbox" name="member" value="${i}" ${hub.selected.includes(i)?'checked':''} ${hub.agents[i].installed?'':'disabled'}></label>`).join('')}
@@ -160,13 +165,13 @@ function pickTargets(){
 function mentionTargets(text){
  const found=new Set();
  const mentions=new Map();
- for(const [i,b] of team.entries()){
-   for(const word of [b.id,b.name,b.alias])mentions.set(word.toLowerCase(),i);
- }
- for(const [i,b] of team.entries()){
+ const here=squadSlots().map(i=>[i,team[i]]);
+ // Earlier names still reach the same agent.
+ for(const [i,b] of here)for(const word of [b.id,b.name,b.alias,...(b.former||[])])mentions.set(word.toLowerCase(),i);
+ for(const [i,b] of here){
    for(const word of [b.engine,b.provider]){
      const key=word.toLowerCase();
-     if(!mentions.has(key)&&team.filter(p=>p.provider===b.provider).length===1)mentions.set(key,i)
+     if(!mentions.has(key)&&here.filter(([,p])=>p.provider===b.provider).length===1)mentions.set(key,i)
    }
  }
  const labels=[...mentions.keys()].sort((a,b)=>b.length-a.length);

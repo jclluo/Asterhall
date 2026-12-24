@@ -1,23 +1,43 @@
 ---
 name: asterhall-install
-description: Install Asterhall on Windows or prepare a fresh Asterhall workspace with the user's choice of bot count, providers, names, roles and coded character appearances. Use for first-run Asterhall setup, custom rosters or a separate clean install. Keep migrations, existing harness accounts and unrelated servers separate.
+description: Install Asterhall on Windows, update an existing installation, save its skills for an agent, or prepare another workspace with a chosen team. Use when the user asks to install, set up, update or connect Asterhall, or shares its GitHub link for that purpose. Add, rename or remove agents in the app instead. Keep migrations, provider accounts and unrelated servers separate.
 ---
 
 # Install Asterhall
 
-Own the installation. Write and validate the team file yourself. Give the user a working local launcher, a roster summary and the verified address.
+Own the installation. The user should end up with an open workspace, not with a list of commands.
 
-## Inspect
+## Find the code
 
-Locate `Workspace\setup_asterhall.py` in the supplied distribution, next to this bundled skill's `..\..` directory, or in an existing Asterhall app folder. For a shared copy, use the user's checkout or ask for its location. Use the source folder for code only. Never copy the parent directory as a template.
+- **Update or new workspace:** take a fresh temporary copy of the repository. `installation.json` next to this file, when present, names the `source`, and the `destination` and `port` of the installation this skill belongs to.
+- **Supplied copy:** use the user's checkout. Its script is `Workspace\setup_asterhall.py`.
 
-Set `$setup` to the full script path. Run `python -B $setup inspect`. Check Windows, Python 3.10+, Node for Antigravity, Chrome or Edge and each requested CLI. Report missing dependencies precisely. Asterhall reuses the Codex Node runtime if present. A standalone Node on PATH also works. Start Asterhall opens a dedicated Chrome or Edge app window using a separate persistent browser profile. Image thumbnails use Pillow. Voice requires numpy, faster-whisper and a locally cached Whisper small model. Leave sign-in to the user. Preserve native plugins, profiles and the current DeepSeek Harness. No provider calls are needed for setup. To show the interface before installing, run `python -B Workspace\demo.py` from the checkout. It opens a temporary workspace with scripted agents.
+```powershell
+$source = Join-Path $env:TEMP ("asterhall-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+git clone --depth 1 https://github.com/jclluo/Asterhall $source
+$setup = Join-Path $source 'Workspace\setup_asterhall.py'
+```
 
-## Design the team
+`INSTALL.md` in the repository has the full steps, including a way without Git. Follow it if it differs from this page.
 
-Use supplied preferences first. Ask one compact question for missing choices about bot count, roles, names and looks, or propose a roster if the user delegates those decisions. Choose a dedicated new destination. Check the requested port on loopback. Use a free port if another app already listens on 41882. Leave other services running.
+## Commands
 
-Use examples/default.json for a single Codex bot or adapt examples/team.json from the checkout. Write custom JSON in a temporary directory outside the repository and the new folder. Use UTF-8. Set `owner` to the preferred display name or omit it for You. Define one `bots` entry per requested agent. This example illustrates the fields.
+| Task | Command |
+| --- | --- |
+| Install, open and check | `python -B $setup setup` |
+| Choose folder, port or agents | `--destination`, `--port`, `--agents "codex:Mason,claude:Iris"` |
+| Check this PC only | `python -B $setup inspect` |
+| Save the skills | `python -B $setup skills --destination <folder> --for claude` |
+| Update | `python -B $setup update --destination <folder>` |
+| Look before installing | `python -B Workspace\demo.py` from the checkout, a temporary workspace with scripted agents |
+
+Each prints JSON or one clear error. `setup` never replaces an existing folder, picks a free port, and creates one agent per installed provider. `update` refuses while agents are working, keeps all data, leaves a backup and restores the earlier version if the new one does not start.
+
+Setup needs Python 3.10 or newer as `python` and Chrome or Edge. Antigravity also needs Node, and Asterhall reuses the Codex runtime if present. Voice needs numpy, faster-whisper and a cached Whisper small model. Ask before installing any of these. Leave sign-in to the user. Do not send test prompts to providers or start the microphone.
+
+## A custom team
+
+Without preferences, let `setup` choose. For roles, colors and working notes, write a UTF-8 file in a temporary folder and pass it with `--config`.
 
 ```json
 {
@@ -37,28 +57,17 @@ Use examples/default.json for a single Codex bot or adapt examples/team.json fro
 }
 ```
 
-- Pick a stable lowercase ID beginning with a letter, with digits, hyphens or underscores allowed. Keep names, aliases and IDs unambiguous across bots.
-- Pick `codex`, `antigravity`, `claude` or `deepseek` per bot. Multiple bots can share one provider. They share its account and native plugins. Each gets separate chats, roles and model settings.
-- Use the default `bot` sprite and a `#RRGGBB` tint. Only use custom local PNG portraits when requested. Put each in the new installation at `AsterhallData/portraits/<id>.png`. Never import a previous roster.
-- Never include credentials, shell commands, private history, memory records or user files. Keep profile information accurate.
+- `id` is a stable lowercase word. It never changes, so the name can.
+- `provider` is `codex`, `antigravity`, `claude` or `deepseek`. Several agents can share one and use the same account.
+- Check it with `python -B $setup validate --config <file>`.
+- Never include credentials, private history or anything from another roster.
 
-## Install and verify
+## Change an existing team
 
-Set `$config`, `$destination` and `$port` yourself. Stop on a failed command and diagnose it before proceeding.
+Adding, renaming, recoloring and removing agents happens in the app under **Squad**, without a restart. Messages, sessions and mentions follow the agent, not its name. Do not edit `roster.json` while Asterhall is running, and never reorder or delete entries in it.
 
-```powershell
-python -B $setup validate --config $config
-if ($LASTEXITCODE) { throw "Roster validation failed" }
-python -B $setup install --config $config --destination $destination --port $port
-if ($LASTEXITCODE) { throw "Installation failed" }
-& (Join-Path $destination 'Start Asterhall.bat')
-$state = Invoke-RestMethod -Uri "http://127.0.0.1:$port/api/history" -Headers @{'X-Asterhall-Client'='workspace'}
-$state.roster | Select-Object id,name,role,provider,sprite,tint
-python -B (Join-Path $destination 'Workspace\skills\asterhall-peer\scripts\asterhall_peer.py') list
-```
+A PNG portrait goes in `AsterhallData\portraits\<id>.png` when the user supplies one. Use the `asterhall-theme` skill for the look.
 
-Check every card, mention, direct chat, project team choice and provider against the requested roster. Confirm General is empty, the Projects window is visible, a second launch reuses it, and provider versions are visible. Use the bundled peer helper for custom ports. Do not send test prompts or start the microphone without a request. Report offline bots separately from setup failures. Hand back the local URL and paths to both launchers. Leave the requested instance running.
+## Report
 
-## Existing installations
-
-The installer refuses existing destinations. For an authorized appearance change, preserve a backup of `AsterhallData\roster.json`, validate the proposed file and preserve the ID, provider and order of every existing slot. Append new bots at the end. Never silently reassign old authors. Use project membership for a smaller active team, or create a clean installation. Confirm a restart is safe before applying changes. Never migrate an existing database during fresh setup.
+Give the address, the folder, the two launchers, which agents are ready, which providers are missing, and where skills were saved. Remove the temporary copy. Leave Asterhall open.

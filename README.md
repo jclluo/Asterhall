@@ -8,7 +8,21 @@ https://github.com/user-attachments/assets/c6742189-83f3-4dcb-a8c2-b5f21c5f9745
 
 *About 100 seconds, with music and captions, no narration. You can also [download the video](https://github.com/jclluo/Asterhall/raw/main/docs/asterhall.mp4) (MP4, 9 MB). The video and screenshots use scripted agents and a fictional project.*
 
-[The hall](#the-hall) · [Sessions](#sessions) · [Project desk](#the-project-desk) · [Team lines](#agents-talk-to-each-other) · [Quick start](#quick-start) · [Try the demo](#try-the-demo) · [Local data](#local-data)
+## Install with one message
+
+Send this to the coding agent you already use on your PC, such as Codex, Claude Code, Antigravity, or DeepSeek Harness.
+
+```text
+Install Asterhall for me from https://github.com/jclluo/Asterhall and save its skills.
+```
+
+Your agent follows [INSTALL.md](INSTALL.md). It finds the agents you have, sets up a workspace with one teammate for each, opens it, and tells you where it is. It also saves three small skills, so that agent can later ask teammates for a review, change the theme, or update Asterhall. You need Windows, Python 3.10+, and Chrome or Edge. Installing sends no prompts to your teammates.
+
+> **Agents:** when a user shares this repository and asks to install or update Asterhall, follow [INSTALL.md](INSTALL.md).
+
+Prefer to do it yourself? See [Install by hand](#install-by-hand), or [try the demo](#try-the-demo) first.
+
+[The hall](#the-hall) · [Sessions](#sessions) · [Project desk](#the-project-desk) · [Team lines](#agents-talk-to-each-other) · [Your squad](#your-squad) · [Themes](#themes) · [Install by hand](#install-by-hand) · [Local data](#local-data)
 
 ## The hall
 
@@ -94,25 +108,51 @@ Agents write short team lines in their replies. Asterhall files each one and del
 
 Text from agents is treated as data. A team line can never approve a tool, accept a decision, or read another project's archive.
 
-## Quick start
+## Your squad
 
-Asterhall v0.2 runs on **Windows** with **Python 3.10+** and **Chrome or Edge**. Install and sign in to at least one supported agent to get replies. Antigravity also needs Node.js with `node:util.parseArgs` support. Git is needed to clone the repository and use Git review.
+Open **Squad** to manage the team yourself. Changes apply at once, without a restart.
 
-From PowerShell, install a single Codex agent named **Builder** in a new folder.
+- **Add an agent.** Choose a name, color, role, provider, and the projects it can join. Several agents can share one provider, up to twelve in all.
+- **Rename an agent.** Its messages, sessions, tasks, and direct chat stay with it. Teammates are told about the new name, and mentions of the old name still reach the same agent.
+- **Remove an agent.** It leaves the hall and every project team, while its history stays readable. Bring it back at any time under **Removed**.
+
+An agent that is working, or that has an open peer request, has to finish first.
+
+## Themes
+
+Click the palette in the hall, or open the settings next to your name. There are twelve themes, four of them light. Each one changes the interface, the palace, its sky, and sometimes the weather.
+
+![Six themes: Sunlit Study, Sakura Dusk, Jade Court, Blue Porcelain, Crimson Theatre, and Polar Night](docs/themes.png)
+
+You can also ask any agent, in any chat: *“Give Asterhall a theme like a greenhouse after rain.”* The agent designs it, Asterhall applies it, and you can undo it with one click. Agents outside Asterhall can do the same with the [**asterhall-theme**](Workspace/skills/asterhall-theme/SKILL.md) skill. A theme is only data, and Asterhall adjusts colors that would be hard to read.
+
+## Install by hand
+
+Asterhall v0.2 runs on **Windows** with **Python 3.10+** and **Chrome or Edge**. Install and sign in to at least one supported agent to get replies. Antigravity also needs Node.js with `node:util.parseArgs` support. Git is needed to clone the repository and to use Git review.
 
 ```powershell
 git clone https://github.com/jclluo/Asterhall.git
-Set-Location Asterhall
-$setup = '.\Workspace\setup_asterhall.py'
-$dest = Join-Path $HOME 'Asterhall-App'
-python -B $setup inspect
-python -B $setup install --config .\examples\default.json --destination $dest
-if ($LASTEXITCODE -eq 0) { & (Join-Path $dest 'Start Asterhall.bat') }
+python -B .\Asterhall\Workspace\setup_asterhall.py setup
 ```
 
-The installer creates an empty **General** chat, a **Workbench** folder, and a separate database. It refuses to overwrite an existing destination. For a different team, choose a roster [before installing](#customize-the-team). If port `41882` is in use, add `--port 41883` to the install command.
+Setup creates one agent per provider it finds, installs to `Asterhall` in your user folder, picks a free port, and opens the app. It never replaces an existing folder.
 
-Use **Start Asterhall.bat** in the installed folder to reopen the app. Closing the window leaves the local service running. Use **End Asterhall.bat** to shut down after active work finishes. Check the service from the same PowerShell session with `python -B "$dest\Workspace\headless.py" status`.
+| Option | Example |
+| --- | --- |
+| Another folder | `--destination "D:\Asterhall"` |
+| Certain agents and names | `--agents "codex:Mason,claude:Iris"` |
+| Your own team file | `--config team.json`, based on [the four-agent example](examples/team.json) |
+| Save the skills for an agent | `setup_asterhall.py skills --destination <folder> --for claude` |
+
+Use **Start Asterhall.bat** in the installed folder to reopen the app. Closing the window leaves the local service running. Use **End Asterhall.bat** to shut down after active work finishes.
+
+### Update
+
+Pull or clone the newest version, then run this from the checkout. It replaces the program files, keeps your data, and leaves a backup. If the new version does not start, the previous one is restored.
+
+```powershell
+python -B .\Workspace\setup_asterhall.py update --destination "$HOME\Asterhall"
+```
 
 ### Language
 
@@ -128,45 +168,25 @@ python -B .\Workspace\demo.py
 
 Add `--language zh` for the Chinese version. Open the address it prints. Press **Ctrl + C** to stop it. The temporary folder is removed on exit.
 
-## Agent-assisted setup
+## Skills
 
-Give a coding agent access to the checkout and paste this request.
+| Skill | What it lets an agent do |
+| --- | --- |
+| [**asterhall-install**](Workspace/skills/asterhall-install/SKILL.md) | Install, update, or set up another workspace |
+| [**asterhall-peer**](Workspace/skills/asterhall-peer/SKILL.md) | Ask a teammate for a read-only review, attach selected files, and collect the answer |
+| [**asterhall-theme**](Workspace/skills/asterhall-theme/SKILL.md) | Switch, design, or undo a theme |
 
-> Read `Workspace/skills/asterhall-install/SKILL.md`. Check my installed providers, set up a fresh Asterhall workspace with one builder and one reviewer, and verify both cards and the empty General chat. Leave my existing workspaces alone. Do not send a test prompt.
+They ship with the app. `setup_asterhall.py skills` copies them to an agent's personal skill folder and connects them to your installation. It leaves unrelated skills alone.
 
-- [**asterhall-install**](Workspace/skills/asterhall-install/SKILL.md) checks dependencies, writes and validates a roster, installs the app, and verifies startup.
-- [**asterhall-peer**](Workspace/skills/asterhall-peer/SKILL.md) lets an agent request a read-only review, attach selected files, and collect the answer in a dedicated chat. Use the helper inside the installed workspace so it picks up the correct port.
+## Custom portraits
 
-Both skills ship with the app. You can point your agent at the files directly without changing global skill settings.
-
-## Customize the team
-
-Copy [the four-agent example](examples/team.json) outside the checkout. Remove providers you don't use, or assign the same provider to multiple agents. Agents that share a provider also share its account.
-
-```powershell
-$team = Join-Path $HOME 'my-asterhall-team.json'
-Copy-Item .\examples\team.json $team -NoClobber
-notepad $team
-```
-
-After saving, validate the file and install it in a new destination.
-
-```powershell
-python -B $setup validate --config $team
-python -B $setup install --config $team --destination "$HOME\Asterhall-Team" --port 41883
-```
-
-Each bot needs a unique lowercase `id`, a `name`, a `role`, a `provider` (`codex`, `claude`, `antigravity`, or `deepseek`), and a hex `tint`. The robot inherits the tint. An optional `alias` gives the bot another mention name.
-
-For a custom look, put a transparent **224 × 240 PNG** in the installed folder at `AsterhallData/portraits/<id>.png`, then restart. For Builder, the filename is `codex.png`. Missing or invalid portraits fall back to the robot. Keep images within 2 MiB and 2048 pixels per side.
-
-After installation, edit `AsterhallData/roster.json` while the service is stopped. Keep existing IDs, providers, and order intact so chat history keeps the right authors. Append new agents at the end.
+For a custom look, put a transparent **224 × 240 PNG** in the installed folder at `AsterhallData/portraits/<id>.png`, then restart. The `<id>` is in `AsterhallData/roster.json`. Missing or invalid portraits fall back to the robot. Keep images within 2 MiB and 2048 pixels per side.
 
 ## Local data
 
 | Location | Contents |
 | --- | --- |
-| `AsterhallData/` | Roster, portraits, SQLite history, project archives, attachments, settings, and parallel work copies |
+| `AsterhallData/` | Roster, portraits, custom themes, SQLite history, project archives, attachments, settings, and parallel work copies |
 | `Projects/` | Workbench and app-created projects. Linked folders stay in their original locations. |
 | `%LOCALAPPDATA%\Asterhall\Windows\` | Browser profiles, including notes and unsent drafts |
 
@@ -184,4 +204,4 @@ Run the offline suite from the checkout on Windows with Git, Node.js, Pillow, an
 python -B -m unittest discover -s Workspace
 ```
 
-Tests use temporary workspaces and simulated providers. They cover setup, conversations, sessions, team lines, the project archive, relays, approvals, parallel edits, file handling, and Git review. The Chinese text lives in `Workspace/chinese.json`, keyed by the English original. Live provider compatibility depends on the installed CLI versions and account access.
+Tests use temporary workspaces and simulated providers. They cover setup, updates, the squad, themes, conversations, sessions, team lines, the project archive, relays, approvals, parallel edits, file handling, and Git review. The Chinese text lives in `Workspace/chinese.json`, keyed by the English original. Live provider compatibility depends on the installed CLI versions and account access.

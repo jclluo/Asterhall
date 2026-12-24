@@ -30,10 +30,10 @@ const manor=(()=>{
   for(const row of rows){for(const key of ['decisions','proposed','facts','asks','mine'])sum[key]+=row[key];for(const [k,n] of Object.entries(row.tasks))sum.tasks[k]=(sum.tasks[k]||0)+n}
   const total=Object.entries(sum.tasks).reduce((n,[k,v])=>k==='dropped'?n:n+v,0);
   return {...sum,progress:{done:sum.tasks.done||0,total},pending:waitingForReview().length,
-   active:Object.fromEntries(Object.keys(palace.rooms).map(key=>[key,key!=='salon'&&team.some((_,i)=>roomOf(i)===key)]))}
+   active:Object.fromEntries(Object.keys(palace.rooms).map(key=>[key,key!=='salon'&&squadSlots().some(i=>roomOf(i)===key)]))}
  }
  function plaque(key,info){
-  const here=team.filter((_,i)=>roomOf(i)===key).length,open=(info.tasks.todo||0)+(info.tasks.doing||0)+(info.tasks.blocked||0)+(info.tasks.review||0);
+  const here=squadSlots().filter(i=>roomOf(i)===key).length,open=(info.tasks.todo||0)+(info.tasks.doing||0)+(info.tasks.blocked||0)+(info.tasks.review||0);
   switch(key){
    case 'observatory':return info.progress.total?say`${info.progress.done} of ${info.progress.total} tasks done`:say('Set the course');
    case 'council':return here?say`${here} planning`:info.proposed?say`${count(info.proposed,'decision')} to settle`:say('Plan together');
@@ -82,10 +82,10 @@ const manor=(()=>{
   const moved=!layout||next.w!==layout.w||next.h!==layout.h;layout=next;
   const {w,h,s,d,ox,oy}=layout,stage=home.querySelector('.hallStage');
   stage.style.width=w+'px';
-  const p=scope(),tone=p?worlds[p.theme].accent:'#c98aa6',key=[w,h,d,sky,tone].join();
+  const p=scope(),tone=p?worlds[p.theme].accent:'#c98aa6',key=[w,h,d,sky,tone,looks.key].join();
   if(painted!==key){
    for(const el of [vista,cast]){el.width=Math.round(w*d);el.height=Math.round(h*d)}
-   const c=vista.getContext('2d');c.setTransform(d*s,0,0,d*s,ox*d,oy*d);
+   const c=looks.dyed(vista.getContext('2d'));c.setTransform(d*s,0,0,d*s,ox*d,oy*d);
    palace.scene(c,{x0:-ox/s,y0:-oy/s,x1:(w-ox)/s,y1:(h-oy)/s},sky,tone);
    painted=key
   }
@@ -100,7 +100,7 @@ const manor=(()=>{
  // Give every agent a spot in its room, then walk there.
  function place(jump=false){
   if(actors.length!==team.length){actors=team.map((_,i)=>({i,room:null,x:0,y:0,path:[],size:HEIGHT}));jump=true}
-  const groups={};team.forEach((_,i)=>(groups[roomOf(i)]||=[]).push(i));
+  const groups={};squadSlots().forEach(i=>(groups[roomOf(i)]||=[]).push(i));
   for(const [key,group] of Object.entries(groups)){
    const r=palace.rooms[key],[a,b]=r.span,gap=Math.min(122,(b-a)/Math.max(1,group.length-1)),size=HEIGHT*Math.min(1,Math.max(.56,gap/84));
    group.forEach((i,n)=>{
@@ -135,21 +135,22 @@ const manor=(()=>{
  }
  function paintLive(){
   if(!cast||!layout)return;
-  const c=cast.getContext('2d'),{s,d,ox,oy}=layout;
+  const c=looks.dyed(cast.getContext('2d')),{s,d,ox,oy}=layout;
   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cast.width,cast.height);
   c.setTransform(d*s,0,0,d*s,ox*d,oy*d);c.imageSmoothingQuality='high';
+  paintWeather(c,looks.weather,{x0:-ox/s,y0:-oy/s,x1:(layout.w-ox)/s,y1:(layout.h-oy)/s},clockTime,palace.outside);
   palace.moving(c,clockTime,totals(),sky);
-  const tags=home.querySelectorAll('.hallStage .hero');
+  const tags=new Map([...home.querySelectorAll('.hallStage .hero')].map(el=>[+el.dataset.map.slice(5),el]));
   for(const a of [...actors].sort((p,q)=>p.y-q.y)){
-   const b=team[a.i];if(!b)continue;
+   const b=team[a.i];if(!b||b.removed)continue;
    const walking=a.path.length>0,bob=walking?Math.abs(Math.sin(clockTime*9+a.i))*4:0,z=a.size;
    c.save();c.translate(a.x,a.y+1);c.scale(1,.2);c.fillStyle='#0b081fa0';c.beginPath();c.arc(0,0,z*.3,0,7);c.fill();c.restore();
    const pose=walking?'idle':b.working?'work':'idle',art=asterhallFrame(b,frame+a.i*2,pose);
    c.save();c.shadowColor=a.i===agent?b.tint:'#120b2690';c.shadowBlur=(a.i===agent?18:7)*d;
    if(!hub.agents[a.i]?.installed)c.globalAlpha=.45;
    c.drawImage(art,a.x-z*7/15,a.y-z*.95-bob,z*14/15,z);c.restore();
-   const el=tags[a.i];
-   if(el){const high=Math.max(44,z*s*.92),wide=Math.max(40,z*s*.62);el.style.transform=`translate(${ox+a.x*s-wide/2}px,${oy+a.y*s-high}px)`;el.style.width=wide+'px';el.style.height=high+'px';el.style.setProperty('--gap',a.gap&&!walking?Math.max(40,a.gap*s-3)+'px':'150px')}
+   const el=tags.get(a.i);
+   if(el){const high=Math.max(44,z*s*.92),wide=Math.max(40,z*s*.62);el.style.transform=`translate(${ox+a.x*s-wide/2}px,${oy+a.y*s-high}px)`;el.style.width=wide+'px';el.style.height=high+'px';el.style.setProperty('--gap',a.gap&&!walking?Math.max(40,a.gap*s-3)+'px':'150px');el.classList.toggle('tight',!!a.gap&&!walking&&a.gap*s<96)}
   }
   for(const m of letters){
    if(m.t<0)continue;
@@ -169,7 +170,7 @@ const manor=(()=>{
   const t=performance.now(),dt=Math.min(.12,(t-last)/1000||.05);last=t;
   if(paused){for(const a of actors){const e=a.path.at(-1);if(e){a.x=e.x;a.y=e.y;a.path=[]}}letters=[];paintLive();return}
   clockTime+=dt;const busy=step(dt);paintLive();
-  timer=setTimeout(()=>requestAnimationFrame(loop),busy?16:90)
+  timer=setTimeout(()=>requestAnimationFrame(loop),busy?16:looks.weather==='none'?90:42)
  }
  // Fly one courier for each new question, answer or heads-up.
  function watchMail(){
@@ -200,9 +201,9 @@ const manor=(()=>{
   painted='';
   home.innerHTML=say`<div class="hallScroll"><div class="hallStage"><canvas class="vista" aria-hidden="true"></canvas><canvas class="cast" aria-hidden="true"></canvas>
    <div class="plaques">${Object.entries(palace.rooms).map(([key,r])=>`<button class="plaque" data-map="room:${key}"><span><b>${r.name}</b><small></small></span></button>`).join('')}</div>
-   <div class="company">${team.map((_,i)=>hero(i)).join('')}</div></div></div>
+   <div class="company">${squadSlots().map(hero).join('')}</div></div></div>
    <div class="hallTitle"><button data-map="scope" aria-haspopup="dialog" title="Choose what the hall shows"><h1></h1>${icon('down')}</button><p role="status"></p></div>
-   <div class="hallTools">${tool('salon','heart',say('Enter the salon'),say`<span>Salon</span>`)}${tool('sky',sky==='day'?'sun':'moon',say('Change the sky'))}${tool('pause',paused?'play':'pause',paused?say('Resume motion'):say('Pause motion'))}${tool('expand',expanded?'restore':'expand',expanded?say('Exit focus'):say('Focus on the hall'))}</div>
+   <div class="hallTools">${tool('salon','heart',say('Enter the salon'),say`<span>Salon</span>`)}${tool('sky',sky==='day'?'sun':'moon',say('Change the sky'))}<button data-action="themes" title="Themes" aria-label="Themes">${icon('palette')}</button>${tool('pause',paused?'play':'pause',paused?say('Resume motion'):say('Pause motion'))}${tool('expand',expanded?'restore':'expand',expanded?say('Exit focus'):say('Focus on the hall'))}</div>
    <form class="hallAsk"><input id="hallText" maxlength="8000" autocomplete="off" aria-label="Brief the team" placeholder="What should the team work on?"><button class="primary" type="submit">Brief the team${icon('arrow')}</button></form>
    <aside class="hallSheet" hidden></aside>`;
   vista=home.querySelector('.vista');cast=home.querySelector('.cast');layout=null;
@@ -215,7 +216,7 @@ const manor=(()=>{
  function refresh(){
   if(view==='salon'){render();return}
   if(!home.querySelector('.hallStage'))return render();
-  if(home.querySelectorAll('.hallStage .hero').length!==team.length)return render();
+  if([...home.querySelectorAll('.hallStage .hero')].map(el=>el.dataset.map.slice(5)).join()!==squadSlots().join())return render();
   const p=scope(),info=totals();
   home.querySelector('.hallTitle h1').textContent=p?.title||'Asterhall';
   home.querySelector('.hallTitle p').textContent=hub.ready?statusLine(info):say('Reconnecting…');
@@ -224,8 +225,8 @@ const manor=(()=>{
    el.querySelector('small').textContent=text;el.setAttribute('aria-label',palace.rooms[key].name+': '+text);
    el.classList.toggle('calls',key==='post'&&info.mine>0||key==='gate'&&info.pending>0)
   }
-  home.querySelectorAll('.hallStage .hero').forEach((el,i)=>{
-   const next=hero(i).replace(/^<button[^>]*>|<\/button>$/g,'');
+  home.querySelectorAll('.hallStage .hero').forEach(el=>{
+   const i=+el.dataset.map.slice(5),next=hero(i).replace(/^<button[^>]*>|<\/button>$/g,'');
    if(el.dataset.mark!==next){el.innerHTML=next;el.dataset.mark=next}
    el.setAttribute('aria-label',say`${team[i].name}, ${team[i].state}, in the ${palace.rooms[roomOf(i)].name}`)
   });
@@ -237,7 +238,7 @@ const manor=(()=>{
  function openSheet(key,focus=true){
   const box=home.querySelector('.hallSheet');if(!box)return;
   sheet=key;agent=key.startsWith('agent')?+key.slice(5):-1;
-  if(agent>=team.length)return closeSheet();
+  if(agent>=0&&(!team[agent]||team[agent].removed))return closeSheet();
   const room=agent<0?palace.rooms[key]:palace.rooms[roomOf(agent)];
   box.classList.toggle('left',room.col==='R');
   const body=agent<0?roomSheet(key,scope()):agentSheet(agent,scope());
@@ -264,36 +265,37 @@ const manor=(()=>{
  function renderSalon(){
   const action=(key,glyph,label,cap='')=>`<button data-map="${key}" aria-label="${label}" title="${label}">${icon(glyph)}${cap}</button>`;
   home.innerHTML=say`<div class="roomView"><canvas class="vista" aria-hidden="true"></canvas><canvas class="cast" aria-hidden="true"></canvas>
-   <div class="company">${team.map((b,i)=>`<button class="hero" data-map="choose${i}" style="--t:${b.tint}" aria-label="${esc(b.name)} · ${esc(b.state)}" aria-pressed="${i===chosen}"><span>${dot(i)}${esc(b.name)}</span></button>`).join('')}</div>
+   <div class="company">${squadSlots().map(i=>[team[i],i]).map(([b,i])=>`<button class="hero" data-map="choose${i}" style="--t:${b.tint}" aria-label="${esc(b.name)} · ${esc(b.state)}" aria-pressed="${i===chosen}"><span>${dot(i)}${esc(b.name)}</span></button>`).join('')}</div>
    <div class="roomTitle"><h1>Salon</h1><div>${icon(sky==='day'?'sun':'moon')}<time id="clock"></time></div></div>
-   <div class="roomControls">${action('hall','back',say('Back to the hall'),say`<span>Hall</span>`)}${action('sky',sky==='day'?'sun':'moon',say('Change the sky'))}${action('pause',paused?'play':'pause',paused?say('Resume motion'):say('Pause motion'))}${action('expand',expanded?'restore':'expand',expanded?say('Exit focus'):say('Focus on the salon'))}</div>
+   <div class="roomControls">${action('hall','back',say('Back to the hall'),say`<span>Hall</span>`)}${action('sky',sky==='day'?'sun':'moon',say('Change the sky'))}<button data-action="themes" title="Themes" aria-label="Themes">${icon('palette')}</button>${action('pause',paused?'play':'pause',paused?say('Resume motion'):say('Pause motion'))}${action('expand',expanded?'restore':'expand',expanded?say('Exit focus'):say('Focus on the salon'))}</div>
    <div class="roomDock"></div></div>`;
   cast=home.querySelector('.cast');vista=home.querySelector('.vista');clock();setupSalon();dock()
  }
  function dock(){
   const d=home.querySelector('.roomDock');if(!d)return;
+  if(team[chosen]?.removed)chosen=-1;
   const b=team[chosen],chat=hub.rooms.find(t=>!t.archived&&t.member===chosen);
   d.hidden=!b;
   d.innerHTML=b?say`<div class="picked" style="--t:${b.tint}">${dot(chosen)}<b>${esc(b.name)}</b><span>${esc(b.state)}</span></div>
    <button data-action="profile:${chosen}">Settings</button><button class="talkTo" data-action="${chat?'thread:'+chat.id:'newDM:'+chosen}">${icon('message')}Chat</button>
    <button data-map="deselect" aria-label="Clear selection">${icon('close')}</button>`:'';
-  home.querySelectorAll('.hero').forEach((a,i)=>a.setAttribute('aria-pressed',String(i===chosen)))
+  home.querySelectorAll('.hero').forEach(a=>a.setAttribute('aria-pressed',String(+a.dataset.map.slice(6)===chosen)))
  }
  function setupSalon(){
   if(view!=='salon'||home.hidden||!vista)return;
   const w=home.clientWidth,h=home.clientHeight;if(!w||!h)return;
   const d=Math.min(devicePixelRatio||1,2,2304/Math.max(w,h));
   for(const a of [cast,vista]){a.width=Math.round(w*d);a.height=Math.round(h*d)}
-  const c=vista.getContext('2d');c.scale(d,d);drawObservatory(c,w,h,lighting);
-  const cols=w<610?2:Math.min(team.length,Math.max(4,Math.floor(w/193))),rows=Math.max(1,Math.ceil(team.length/cols)),compact=rows>1;
+  const c=looks.dyed(vista.getContext('2d'));c.scale(d,d);drawObservatory(c,w,h,lighting);
+  const slots=squadSlots(),cols=w<610?2:Math.min(slots.length,Math.max(4,Math.floor(w/193))),rows=Math.max(1,Math.ceil(slots.length/cols)),compact=rows>1;
   const base=compact?Math.min(w/cols*1.03,h*.546/rows):Math.min(w*.97/cols,h*.31);
   seats={w,h,d,spots:[...home.querySelectorAll('.hero')].map((a,i)=>{
-   const r=Math.floor(i/cols),n=Math.min(cols,team.length-r*cols),outer=Math.abs(i%cols-(n-1)*.5)>.99;
+   const r=Math.floor(i/cols),n=Math.min(cols,slots.length-r*cols),outer=Math.abs(i%cols-(n-1)*.5)>.99;
    const x=w*.5+(i%cols-(n-1)*.5)*(compact?w*.442:Math.min(w*.214,w*.88/n));
    const y=Math.min(compact?h*(.81-(rows-r-1)*.3/Math.max(1,rows-1)):h*(outer?.628:.756),h-(h<521?72:107));
    const size=base*(compact?(r?.995:.89):outer?.91:1.07);
    Object.assign(a.style,{left:x+'px',top:y+'px',height:Math.max(43,size*.9)+'px',width:Math.max(40,size*.67)+'px'});
-   return {x,y,size}
+   return {x,y,size,i:+a.dataset.map.slice(6)}
   })};
   paint()
  }
@@ -306,7 +308,7 @@ const manor=(()=>{
    const shadow=c.createRadialGradient(0,0,0,0,0,.412);shadow.addColorStop(0,'#10091dbd');shadow.addColorStop(.46,'#0c081754');shadow.addColorStop(1,'#0a082000');
    c.fillStyle=shadow;c.fillRect(-.5,-.5,1,1);c.restore()
   }
-  const data=spots.map(({x,y,size},i)=>({x,y,size,id:team[i].id,i,pose:team[i].working?'work':'idle',frame:paused?0:(frame+i*2)%8,selected:i===chosen}));
+  const data=spots.filter(s=>team[s.i]).map(({x,y,size,i})=>({x,y,size,id:team[i].id,i,pose:team[i].working?'work':'idle',frame:paused?0:(frame+i*2)%8,selected:i===chosen}));
   let custom=false;
   if(roomRenderer)try{custom=roomRenderer.draw({canvas:cast,context:c,width:w,height:h,pixelRatio:d,actors:data,paused,lighting})===true}catch(e){console.warn(say('Room renderer unavailable'),e);roomRenderer=null}
   if(!custom)for(const {x,y,size,i,pose,frame:f,selected} of data){
@@ -344,6 +346,6 @@ const manor=(()=>{
   open:key=>{view='hall';render();openSheet(key,false)},
   locate:i=>{view='hall';render();openSheet('agent'+i,false)},
   scope,setScope(id){write('hall',id);painted='';refresh();setup()},
-  restore(n){setSky(n)},sessionOf,threadProject,
+  restore(n){setSky(n)},recolor(){painted='';if(view==='salon')setupSalon();else setup();wake()},sessionOf,threadProject,
   setRoomRenderer(renderer){roomRenderer?.dispose?.();roomRenderer=renderer;if(view==='salon'&&!home.hidden)paint()}}
 })();

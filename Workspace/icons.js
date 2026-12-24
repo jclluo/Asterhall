@@ -8,7 +8,7 @@ const paths={
 function icon(k){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`}
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const btt=(cmd,symbol,label,cls='',inner='')=>`<button type="button" class="${cls}" title="${esc(label)}" aria-label="${esc(label)}" data-cmd="${cmd}">${symbol?icon(symbol):''}${inner}</button>`;
-const dot=i=>`<i class="dot" style="--dot:${team[i]?.working?'#71d9b4':'#abaac8'}"></i>`;
+const dot=i=>`<i class="dot" style="--dot:${team[i]?.working?'var(--mint)':'var(--dim)'}"></i>`;
 const avatar=(i,full=false,pose='idle')=>`<div style="--t:${team[i].tint}" class="avatar ${full?'full':''}"><canvas width="56" height="${full?60:56}" data-id="${i}" data-pose="${pose}" data-crop="${+!full}" aria-label="${team[i].name}"></canvas></div>`;
 Object.assign(paths,{
  clip:'M20 11 11 20a6 6 0 0 1-8.5-8.5L12 2a4.3 4.3 0 0 1 6.1 6.1l-9.5 9.5a2.4 2.4 0 0 1-3.4-3.4l9-9',
