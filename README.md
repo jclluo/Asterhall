@@ -1,81 +1,98 @@
 # Asterhall
 
-**A shared home for your AI coding agents on Windows.** Bring Codex, Claude Code, Antigravity, and DeepSeek Harness into one conversation. Give each agent a role, ask them to compare plans, then let them work in separate copies of a project.
+**A shared home for your AI coding agents on Windows.** Bring Codex, Claude Code, Antigravity, and DeepSeek Harness into one project. They plan together, ask each other questions, hand work over, and pick it up again in a new session without losing the thread.
 
-![Four agents in Asterhall’s moonlit lounge with the squad panel open](docs/team.png)
+![The hall at night: a cutaway palace where Builder works in the workshop and three teammates wait in the salon](docs/hall.png)
 
-*Our team uses custom portraits. A fresh install comes with the [default robot](docs/default.png). The character art appears only in the screenshots.*
+[The hall](#the-hall) · [Sessions](#sessions) · [Project desk](#the-project-desk) · [Team lines](#agents-talk-to-each-other) · [Quick start](#quick-start) · [Try the demo](#try-the-demo) · [Local data](#local-data)
 
-[Team walkthrough](#one-feature-four-agents) · [Quick start](#quick-start) · [Agent-assisted setup](#agent-assisted-setup) · [Customize the team](#customize-the-team) · [Local data](#local-data)
+*The screenshots use scripted agents and a fictional project.*
 
-## How a session works
+## The hall
 
-Open **Projects** to create a workspace or link an existing folder. Start a conversation, choose recipients, and pin instructions that should apply to every round. You can also click a character in **Home** to start a direct chat.
+The hall is a live section through a palace. Agents walk to the room that matches their current turn, and every sign shows a real number from the workspace.
 
-| Mode | What happens |
+| Room | What it shows |
 | --- | --- |
-| **Save only** | Save a message locally without starting an agent. |
-| **Plan** | Ask one or more agents for a read-only review. Use multiple rounds to let them respond to each other. |
-| **Solo Work** | One agent edits the selected folder directly. Review tool requests in the conversation. |
-| **Parallel Work** | Agents coordinate assignments and work in separate copies. Asterhall applies compatible edits automatically and holds overlapping or uncertain changes for review. |
+| **Observatory** | The project brief and how much of the course is done |
+| **Council** | Agents that are planning, and decisions you still have to settle |
+| **Workshop** | Agents that are editing files, and the open tasks |
+| **Archive** | Independent reviews, accepted decisions, and known facts |
+| **Post room** | Questions between agents, and questions waiting for you |
+| **Gatehouse** | Tool requests and changes that need your approval |
+| **Salon** | Agents at rest. Open the close-up to pick one and start a chat |
 
-## One feature, four agents
+Click a room or an agent to act on it right there. The candle next to a name burns down as that agent's session fills up. Winged letters carry questions and answers. Choose one project or the whole workspace from the title, and pick a sky or let it follow the clock. Motion can be paused, and stays off when Windows asks for reduced motion.
 
-Three players missed the last ferry while checking their maps. Should opening the map pause the boat for everyone?
+![The post room in daylight with one question for you and one between two agents](docs/post.png)
 
-This walkthrough uses **Lantern Ferry**, a fictional multiplayer game. We rendered the screenshots in Asterhall with scripted conversations, project folders, activity, and test results.
+## Brief the team
 
-### Keep the project together
+Write the request once, then choose who takes part and how.
 
-Open **Lantern Ferry** to see its linked folder, team, and conversations. The playtest notes, design discussion, and implementation each have their own thread. The squad panel shows who’s working.
-
-![Lantern Ferry project with four teammates, three active agents, and separate playtest, planning, and implementation chats](docs/project.png)
-
-<details>
-<summary>See the project library and recent conversations</summary>
-
-![Projects shows three example workspaces with different teams, activity, and links to recent chats](docs/library.png)
-
-</details>
-
-### Let the team challenge a plan
-
-Select **Builder** and **Reviewer** in **Plan** and choose two rounds. They answer independently first. In the second round, Reviewer points out that one player could hold up the entire lobby. Builder agrees to keep the ferry moving and show a countdown in both views.
-
-![Two planning rounds in which Reviewer challenges the pause and Builder adopts a shared countdown](docs/plan.png)
-
-### Divide the work
-
-In **Parallel Work**, give Builder the clock, Scout the labels, and Tester the boarding checks. Each agent proposes files to edit. Asterhall posts the assignments in the conversation before work begins.
-
-| Give each agent a focus | See who owns each file |
+| Method | What happens |
 | --- | --- |
-| [![Parallel Work dialog with three individual assignments](docs/assign.png)](docs/assign.png) | [![Three proposed assignments and the resulting file ownership list](docs/ownership.png)](docs/ownership.png) |
+| **Plan** | Read-only. Several agents answer apart first, then compare over up to five rounds. |
+| **Work** | One agent edits the project folder. |
+| **Parallel work** | Agents agree on files and work in separate copies. Compatible edits are merged, overlaps wait for your review. |
+| **Relay** | Two to six agents work one after another in the same folder. Each step can edit or only check, and reads what the previous step left. |
 
-### Catch a bug together
+![The briefing dialog with a three-step relay on the left and the exact context per agent on the right](docs/brief.png)
 
-Builder asks Tester to check the final tick. With 0.4 seconds left, the map already says “Departed” while the player can still board. Builder changes the rounding rule and Scout confirms the wording for both views.
+The right side shows what Asterhall sends to each agent, section by section, with an estimated token count. Nothing is sent until you press the button. Every reply keeps a receipt under **What was sent**.
 
-![Live team updates showing Builder handing off a check, Tester finding a timing bug, and Scout confirming the fix](docs/handoff.png)
+The estimate covers only what Asterhall sends. Each agent also loads its own instructions and tools, and reads its whole session again at every step, so a turn uses more. For a continued session, the briefing also shows how many tokens the session already holds, if the provider reports it.
 
-<details>
-<summary>See the integration report and the team’s final checks</summary>
+## Sessions
 
-Open **Files** to inspect the outputs or **Review changes** to compare versions. In this example, all three files applied cleanly.
+Each agent has its own provider session in each conversation. Choose what happens next per agent, for one message or as the default.
 
-![Integration report with three applied files and final replies from Builder, Scout, and Tester](docs/results.png)
+| Choice | Behaviour |
+| --- | --- |
+| **Automatic** | Continues while it helps. Starts new when the folder or model changed, or when the session is 65% full. If a provider does not report usage, it starts new after 12 turns. |
+| **Always continue** | Keeps one long session. |
+| **Always start new** | Starts a new session every time and briefs it from the project archive. |
+| **Clean slate** | Starts a new session with only your message. |
 
-</details>
+A continued session receives only what changed since its last turn. A new session receives the brief, decisions, open tasks, handoffs, facts, and related messages, within a budget you choose: Lean (2,500 tokens), Standard (8,000), or Deep (24,000). If a provider no longer has a session, Asterhall starts a new one and says so.
 
-### Ask for a second opinion
+## The project desk
 
-With your approval, Builder can ask Reviewer for a read-only check in a separate chat. Reviewer suggests opening the map with just three seconds left. Builder tries it, adds a regression test, and follows up in the same thread.
+Every project keeps an archive that outlives any session.
 
-![Builder asks Reviewer for an edge case and reports back after testing a late map opening](docs/peer.png)
+![The project desk with the brief, items that need you, team sessions, and open questions](docs/desk.png)
+
+- **Brief.** The goal and the rules every new session starts from.
+- **Tasks.** A board with owners, order, and one click to start an agent on a task. Agents can move a task to Review. Only you can mark it done.
+- **Records.** Decisions, facts, and handoffs. Agents propose decisions, and they count once you accept them.
+- **Needs you.** Questions, proposals, and finished tasks in one list.
+
+![The task board with five columns](docs/board.png)
+
+## Agents talk to each other
+
+Agents write short team lines in their replies. Asterhall files each one and delivers it to the right teammate, whichever provider they run on.
+
+| Line | Effect |
+| --- | --- |
+| `::ask @Tester \| …` | Opens a question. Tester answers in a reply round, or in the next turn. |
+| `::block @Builder \| …` | Asks for something the work cannot continue without. |
+| `::answer #Q4 \| …` | Answers a question. |
+| `::tell @all \| …` | Leaves a note for the next turn. |
+| `::decide \| …` | Proposes a decision for you to accept or decline. |
+| `::fact \| …`, `::task @Scout \| …` | Adds a known fact or a task. |
+| `::done #T3 \| …` | Moves a task to Review. |
+| `::handoff \| …` | Leaves the state of the work for the next session. |
+
+![A relay in a conversation with a finished task, a new task, and a receipt under each reply](docs/messages.png)
+
+**Reply rounds** let agents wake each other to answer open questions, up to four times per request. **On call** adds teammates who only take a turn if someone asks them. Both are read-only and both stop at the limit you set. A question that nobody answered stays in the post room, where you can answer it or pass it on.
+
+Text from agents is treated as data. A team line can never approve a tool, accept a decision, or read another project's archive.
 
 ## Quick start
 
-Asterhall v0.1 runs on **Windows** with **Python 3.10+** and **Chrome or Edge**. Install and sign in to at least one supported agent to get replies. Antigravity also needs Node.js with `node:util.parseArgs` support. Git is needed to clone the repository and use Git review.
+Asterhall v0.2 runs on **Windows** with **Python 3.10+** and **Chrome or Edge**. Install and sign in to at least one supported agent to get replies. Antigravity also needs Node.js with `node:util.parseArgs` support. Git is needed to clone the repository and use Git review.
 
 From PowerShell, install a single Codex agent named **Builder** in a new folder.
 
@@ -92,6 +109,16 @@ if ($LASTEXITCODE -eq 0) { & (Join-Path $dest 'Start Asterhall.bat') }
 The installer creates an empty **General** chat, a **Workbench** folder, and a separate database. It refuses to overwrite an existing destination. For a different team, choose a roster [before installing](#customize-the-team). If port `41882` is in use, add `--port 41883` to the install command.
 
 Use **Start Asterhall.bat** in the installed folder to reopen the app. Closing the window leaves the local service running. Use **End Asterhall.bat** to shut down after active work finishes. Check the service from the same PowerShell session with `python -B "$dest\Workspace\headless.py" status`.
+
+## Try the demo
+
+The demo opens a disposable workspace with four scripted agents. It contacts no provider and uses no quota.
+
+```powershell
+python -B .\Workspace\demo.py
+```
+
+Open the address it prints. Press **Ctrl + C** to stop it. The temporary folder is removed on exit.
 
 ## Agent-assisted setup
 
@@ -131,9 +158,11 @@ After installation, edit `AsterhallData/roster.json` while the service is stoppe
 
 | Location | Contents |
 | --- | --- |
-| `AsterhallData/` | Roster, portraits, SQLite history, attachments, settings, and parallel work copies |
+| `AsterhallData/` | Roster, portraits, SQLite history, project archives, attachments, settings, and parallel work copies |
 | `Projects/` | Workbench and app-created projects. Linked folders stay in their original locations. |
 | `%LOCALAPPDATA%\Asterhall\Windows\` | Browser profiles, including notes and unsent drafts |
+
+Provider sessions stay with the provider's own tools on this PC. Asterhall stores only their IDs and usage. Ending a session in Asterhall forgets the ID and keeps the provider's transcript.
 
 The service listens on `127.0.0.1`. Keep it on a trusted machine and avoid exposing the port. Sending a task can share prompts, context, and files with the selected provider and consume its quota. Only link folders you intend the agents to access. Back up your project before granting write access.
 
@@ -147,4 +176,4 @@ Run the offline suite from the checkout on Windows with Git, Node.js, Pillow, an
 python -B -m unittest discover -s Workspace
 ```
 
-Tests use temporary workspaces and simulated providers. They cover setup, conversations, approvals, parallel edits, file handling, and Git review. Live provider compatibility depends on the installed CLI versions and account access.
+Tests use temporary workspaces and simulated providers. They cover setup, conversations, sessions, team lines, the project archive, relays, approvals, parallel edits, file handling, and Git review. Live provider compatibility depends on the installed CLI versions and account access.

@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 
 const [binary, ...args] = process.argv.slice(2);
 const { values } = parseArgs({ args, options: {
-  mode: { type: 'string' }, model: { type: 'string' }, effort: { type: 'string' }
+  mode: { type: 'string' }, model: { type: 'string' }, effort: { type: 'string' }, resume: { type: 'string' }
 }});
 if (!['plan', 'accept-edits'].includes(values.mode)) throw Error('Invalid mode');
 const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
@@ -74,11 +74,25 @@ function receive(line) {
     const update = params.update;
     if (method === 'session/update' && update?.sessionUpdate === 'agent_message_chunk' &&
         update.content?.type === 'text') text += update.content.text;
+    if (method === 'session/update' && update?.sessionUpdate === 'usage_update')
+      emit({ kind: 'usage', used: update.used, size: update.size });
   }
   if (id != null) send({ id, error: { code: -32601, message: 'Unsupported request' } });
 }
 
-async function run(prompt) {
+// Nothing has been sent yet, so an expired session can safely be replaced by a new one.
+async function open() {
+  const place = { cwd: process.cwd(), mcpServers: [] };
+  if (values.resume) {
+    try {
+      const session = await request('session/resume', { sessionId: values.resume, ...place });
+      if (session?.modes) return { ...session, sessionId: values.resume, resumed: true };
+    } catch { /* Fall through to a new session. */ }
+  }
+  return request('session/new', place);
+}
+
+async function run(prompt, resumed) {
   const argv = ['acp', '--sandbox', '--add-dir', process.cwd()];
   if (process.env.ASTERHALL_INPUT_ROOT) argv.push('--add-dir', process.env.ASTERHALL_INPUT_ROOT);
   child = spawn(binary, argv, { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
@@ -91,7 +105,7 @@ async function run(prompt) {
     }
   });
   await request('initialize', { protocolVersion: 1, clientCapabilities: {} });
-  const session = await request('session/new', { cwd: process.cwd(), mcpServers: [] });
+  const session = await open();
   sessionId = session.sessionId;
   if (!sessionId) return finish('connection');
   for (const [kind, value] of [['model', values.model], ['thought_level', values.effort]]) {
@@ -112,8 +126,10 @@ async function run(prompt) {
   const instructions = values.mode === 'plan'
     ? 'Read only. Do not run shell commands, change files or switch modes.'
     : 'Stay in the assigned working directory. Ask before external actions.';
+  emit({ kind: 'session', id: sessionId, resumed: session.resumed === true });
+  const body = session.resumed && resumed ? resumed : prompt;
   const reply = await request('session/prompt', {
-    sessionId, prompt: [{ type: 'text', text: instructions + '\n\n' + prompt }]
+    sessionId, prompt: [{ type: 'text', text: instructions + '\n\n' + body }]
   });
   if (reply.stopReason !== 'end_turn' || !text.trim()) return finish(blocked ? 'permission' : 'incomplete');
   finish();
@@ -128,7 +144,7 @@ input.on('line', line => {
     approvals.delete(data.id);
   }
   if (data.kind === 'start' && !child && typeof data.prompt === 'string') {
-    run(data.prompt).catch(error => {
+    run(data.prompt, data.resumed).catch(error => {
       const message = error.message;
       finish(/quota|429|rate limit/i.test(message) ? 'quota' :
         /unauthenticated|sign in|login required|401/i.test(message) ? 'signin' : 'connection');

@@ -1,4 +1,4 @@
-"""Turn-scoped approval channels for local Codex and Claude Code Work jobs."""
+"""Turn-scoped channels for local Codex turns and Claude Code Work jobs."""
 import json
 import queue
 import re
@@ -6,6 +6,8 @@ import subprocess
 import threading
 import time
 import uuid
+
+import sessions
 
 
 class BridgeError(Exception):
@@ -27,8 +29,9 @@ def failure(detail):
 
 
 class Channel:
-    def __init__(self, job, proc, prompt):
-        self.job, self.proc, self.prompt = job, proc, prompt
+    def __init__(self, job, proc, prompt, work=True):
+        self.job, self.proc, self.prompt, self.work = job, proc, prompt, work
+        self.seat = getattr(job, 'session', None)
         self.pending = {}
         self.denied = False
 
@@ -73,11 +76,15 @@ class Codex(Channel):
         self.thread = self.turn = None
         self.changes = {}
         self.messages = []
-        self.inputs = [dict(type='text', text=self.prompt)]
+        self.opening = 2
+        self.inputs = []
         for i, flag in enumerate(flags):
             if flag == '--image':
                 self.inputs.append(dict(type='localImage', path=flags[i + 1]))
         self.policy = dict(cwd=str(self.job.tree), approvalPolicy='on-request', approvalsReviewer='auto_review')
+        if not self.work:
+            # A plan cannot ask to leave its read-only sandbox.
+            self.policy = dict(cwd=str(self.job.tree), approvalPolicy='never')
         if self.job.settings.get('model'):
             self.policy['model'] = self.job.settings['model']
         self.send(id=1, method='initialize', params=dict(
@@ -85,27 +92,46 @@ class Codex(Channel):
 
     def response(self, message):
         rid, result = message.get('id'), message.get('result') or {}
+        sandbox = 'workspace-write' if self.work else 'read-only'
         if 'error' in message:
+            if rid == 2 and self.seat and self.seat.resume:
+                # The earlier thread is gone. No turn was sent, so a new thread is safe.
+                self.seat.miss()
+                self.opening = 4
+                self.send(id=4, method='thread/start', params=dict(self.policy, sandbox=sandbox))
+                return
             raise BridgeError(failure(message['error']))
         if rid == 1:
             self.send(method='initialized', params={})
-            self.send(id=2, method='thread/start', params=dict(self.policy, sandbox='workspace-write'))
-        elif rid == 2:
+            if self.seat and self.seat.resume:
+                self.send(id=2, method='thread/resume', params=dict(
+                    self.policy, sandbox=sandbox, threadId=self.seat.native, excludeTurns=True))
+            else:
+                self.send(id=2, method='thread/start', params=dict(self.policy, sandbox=sandbox))
+        elif rid == self.opening:
             sandbox = result.get('sandbox') or {}
             reviewer = result.get('approvalsReviewer')
-            if (sandbox.get('type') != 'workspaceWrite' or sandbox.get('networkAccess') is not False
+            if not self.work:
+                if sandbox.get('type') != 'readOnly' or result.get('approvalPolicy') != 'never':
+                    raise BridgeError('Codex could not confirm the read-only sandbox. No turn was sent.')
+            elif (sandbox.get('type') != 'workspaceWrite' or sandbox.get('networkAccess') is not False
                     or result.get('approvalPolicy') != 'on-request'
                     or reviewer not in ('auto_review','guardian_subagent','user')):
                 raise BridgeError('Codex could not confirm the project sandbox and approval policy. No turn was sent.')
             # Respect an installed CLI that requires manual approval. Do not retry a submitted turn.
-            self.policy['approvalsReviewer'] = reviewer
-            if reviewer == 'user':
-                self.job.phase = 'Working · Manual review'
+            if self.work:
+                self.policy['approvalsReviewer'] = reviewer
+                if reviewer == 'user':
+                    self.job.phase = 'Working · Manual review'
             self.thread = result['thread']['id']
             if self.job.cancel.is_set():
                 raise InterruptedError
-            turn = dict(self.policy, threadId=self.thread, input=self.inputs,
-                        sandboxPolicy=dict(type='workspaceWrite', networkAccess=False))
+            text = self.seat.text(self.prompt) if self.seat else str(self.prompt)
+            if self.seat:
+                self.seat.native, self.seat.sent = self.thread, True
+            turn = dict(self.policy, threadId=self.thread, input=[dict(type='text', text=text), *self.inputs],
+                        sandboxPolicy=dict(type='workspaceWrite', networkAccess=False) if self.work else
+                        dict(type='readOnly', networkAccess=False))
             if self.job.settings.get('effort'):
                 turn['effort'] = self.job.settings['effort']
             self.send(id=3, method='turn/start', params=turn)
@@ -169,6 +195,9 @@ class Codex(Channel):
                 self.job.permissions.flag('Codex Auto Review denied an action.')
             elif status in ('timedOut','aborted'):
                 self.job.permissions.flag('A Codex Auto Review ended without approval.')
+        elif method == 'thread/tokenUsage/updated' and self.seat:
+            usage = params.get('tokenUsage') or {}
+            self.seat.fill((usage.get('last') or {}).get('totalTokens'), usage.get('modelContextWindow'))
         elif method == 'serverRequest/resolved':
             self.withdraw(params.get('requestId'))
         elif method == 'turn/started' and not self.turn:
@@ -189,12 +218,35 @@ class Codex(Channel):
             return '\n\n'.join(m['text'] for m in (final or self.messages)).strip()
 
 
+def claude_usage(seat, msg):
+    """The last main-thread call shows how full the session is. Turn totals count cached context repeatedly."""
+    if not seat:
+        return
+    if msg.get('type') == 'assistant' and not msg.get('parent_tool_use_id'):
+        usage = (msg.get('message') or {}).get('usage') or {}
+        parts = [usage.get(k) or 0 for k in ('input_tokens', 'cache_read_input_tokens',
+                                           'cache_creation_input_tokens', 'output_tokens')]
+        if all(type(n) == int for n in parts):
+            seat.fill(sum(parts))
+    elif msg.get('type') == 'result':
+        sizes = [m.get('contextWindow') for m in (msg.get('modelUsage') or {}).values() if isinstance(m, dict)]
+        seat.fill(None, max((n for n in sizes if type(n) == int), default=None))
+
+
+def claude_missing(detail):
+    return 'no conversation found' in str(detail).lower()
+
+
 class Claude(Channel):
     def start(self, flags):
-        self.send(type='user', message=dict(role='user', content=self.prompt), parent_tool_use_id=None)
+        text = self.seat.text(self.prompt) if self.seat else str(self.prompt)
+        if self.seat:
+            self.seat.sent = True
+        self.send(type='user', message=dict(role='user', content=text), parent_tool_use_id=None)
 
     def receive(self, msg):
         kind, rid = msg.get('type'), msg.get('request_id')
+        claude_usage(self.seat, msg)
         if kind == 'control_cancel_request':
             self.withdraw(rid)
         elif kind == 'control_request':
@@ -212,15 +264,18 @@ class Claude(Channel):
             self.ask(rid, req.get('tool_name'), data, answer)
         elif kind == 'result':
             if msg.get('is_error') or msg.get('subtype') != 'success':
+                if self.seat and self.seat.resume and claude_missing(msg.get('errors') or msg.get('result')):
+                    raise BridgeError(sessions.MISSING)
                 raise BridgeError(failure(msg.get('result') or msg.get('errors')))
             return (msg.get('result') or '').strip()
 
 
-def exchange(job, proc, prompt, agent, flags, timeout=3600):
+def exchange(job, proc, prompt, agent, flags, timeout=3600, work=True):
     """One provider process and one turn. Never replay a submitted request."""
-    bridge = (Codex if agent == 0 else Claude)(job, proc, prompt)
+    bridge = (Codex if agent == 0 else Claude)(job, proc, prompt, work)
     incoming = queue.Queue()
     diagnostics = bytearray()
+    drained = threading.Event()
 
     def read():
         try:
@@ -246,6 +301,7 @@ def exchange(job, proc, prompt, agent, flags, timeout=3600):
             pass
         finally:
             proc.stderr.close()
+            drained.set()
 
     deadline = time.monotonic() + timeout
     threading.Thread(target=read, daemon=True).start()
@@ -259,6 +315,10 @@ def exchange(job, proc, prompt, agent, flags, timeout=3600):
             except queue.Empty:
                 continue
             if msg is None:
+                # The error stream may finish just after the output stream.
+                drained.wait(1)
+                if agent == 2 and bridge.seat and bridge.seat.resume and claude_missing(bytes(diagnostics)):
+                    raise BridgeError(sessions.MISSING)
                 raise BridgeError(failure(bytes(diagnostics)))
             text = bridge.receive(msg)
             if text is not None:

@@ -30,7 +30,7 @@ const all=()=>[...(hub.rooms.length?hub.rooms:dms),...custom,...builtins];
 const find=id=>all().find(t=>t.id===id);
 const messages=t=>t.connected?[...(t.id.startsWith('dm')?readMany('posts.'+t.id):[]),...feedFor(t.id)]:readMany('posts.'+t.id);
 const short=matchMedia('(max-width: 1120px)'),narrow=matchMedia('(max-width: 760px)');
-let current=find(read('last'))||builtins[0]||{id:'general'},isHome=true,side='squad',hiddenSquad=false,activeVoice=null,noteOpen=false,drawer=false,chooseScene;
+let current=find(read('last'))||builtins[0]||{id:'general'},isHome=true,side='squad',hiddenSquad=false,homeSquad=false,activeVoice=null,noteOpen=false,drawer=false,chooseScene;
 const nameOf=p=>p.author===-2?'Asterhall':p.author<0?hub.owner:team[p.author]?.name||'Unknown agent';
 
 const today=()=>new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
@@ -45,12 +45,12 @@ for(const [key,editor] of Object.entries(noteEditors)){
  for(const ev of ['select','keyup','pointerup','selectionchange'])editor.addEventListener(ev,noteStats);
 }
 $('#lang').value=read('lang','auto');
-lighting=Math.min(2,Math.max(0,+read('scene',0)||0));
+manor.restore(+read('sky',0)||0);
 function navList(){navProjects()}
 function drawCards(){
  $('#squad').innerHTML=`<div class="bar"><h2>Squad <span>${String(team.length).padStart(2,'0')}</span></h2>${btn('team','Close squad','close')}</div><div class="privacy">${hub.ready?(hub.jobs.length?hub.jobs.length+' active · Asterhall':'No active runs · Asterhall'):'Reconnecting…'}</div>
- <div class="cards">${team.map((p,i)=>`<button data-action="profile:${i}" class="resident" style="--t:${p.tint}"><div class="cardSky"><i></i>${avatar(i,true,p.working?'work':p.sprite==='sun'?'read':'idle')}</div><strong>${p.name}</strong><small title="${esc(settingSummary(i))}">${esc(agentSetting(i)?.model||p.engine)}</small><span>${dot(i)}${p.state}</span></button>`).join('')}</div>
- <div class="resume">${isHome?`<div>Continue conversation</div>${btn('chat',current.title,'message',`<span>${esc(current.title)}</span>${icon('arrow')}`)}`:`<div>Workspace</div>${btn('home','Return to the manor','house','<span>Back to the house</span>'+icon('arrow'))}`}</div>`;
+ <div class="cards">${team.map((p,i)=>`<button data-action="profile:${i}" class="resident" style="--t:${p.tint}"><div class="cardSky"><i></i>${avatar(i,true,p.working?'work':p.sprite==='sun'?'read':'idle')}</div><strong>${p.name}</strong><small title="${esc(settingSummary(i))}">${esc(agentSetting(i)?.model||p.engine)}</small><span>${dot(i)}${p.state}</span>${gauge(manor.sessionOf(i),true)}</button>`).join('')}</div>
+ <div class="resume">${isHome?`<div>Continue conversation</div>${btn('chat',current.title,'message',`<span>${esc(current.title)}</span>${icon('arrow')}`)}`:`<div>Workspace</div>${btn('home','Return to the hall','house','<span>Back to the hall</span>'+icon('arrow'))}`}</div>`;
 }
 function chooseView(id,focusMsg=''){
  filePreview.clear();
@@ -64,8 +64,8 @@ function chooseView(id,focusMsg=''){
  if(next){const switched=next!==current||isHome||hub.thread!==next.id;current=next;write('last',current.id);if(switched){hub.thread=next.id;startThread()}}
  history.replaceState(null,'',isHome?'#home':'#chat/'+current.id);
  if(short.matches){side=noteOpen?'note':'none';drawer=false}
- document.title='Asterhall · '+(isHome?'Home':current.title);
- $('#heading').innerHTML=`${icon(isHome?'house':current.member!=null?'message':'hash')}<b>${isHome?'Home':esc(current.title)}</b><span class="local">${isHome||!current.connected?'Local':current.archived?'Archived':'Asterhall'}</span>`;
+ document.title='Asterhall · '+(isHome?'Hall':current.title);
+ $('#heading').innerHTML=`${icon(isHome?'house':current.member!=null?'message':'hash')}<b>${isHome?'Hall':esc(current.title)}</b><span class="local">${isHome||!current.connected?'Local':current.archived?'Archived':'Asterhall'}</span>`;
  updateProjectBadge();
  $('#room').hidden=isHome;$('#home').hidden=!isHome;
  $('#workFiles').hidden=$('#roomInfo').hidden=isHome||!current.connected;
@@ -115,7 +115,7 @@ function send(){
 }
 function panels(){
  if(filePreview.active)side='file';
- else if(!short.matches)side=noteOpen?'note':hiddenSquad?'none':'squad';
+ else if(!short.matches)side=noteOpen?'note':(isHome?!homeSquad:hiddenSquad)?'none':'squad';
  const visible=side!=='none';
  layout.classList.toggle('hideRight',!visible);layout.classList.toggle('mobileNav',drawer);layout.classList.toggle('noteOpen',noteOpen);
  $('#fileView').hidden=side!=='file';
@@ -162,7 +162,7 @@ function toggleTeam(force=false){
  if(filePreview.active){filePreview.clear();force=true}
  if(noteOpen){showNote(false);if(noteOpen)return;force=true}
  const enable=force||side!=='squad';drawer=false;
- side=enable?'squad':'none';hiddenSquad=!enable;panels();
+ side=enable?'squad':'none';if(isHome)homeSquad=enable;else hiddenSquad=!enable;panels();
 }
 function noteStats(){
  const editor=noteEditors[noteKey],l=editor.selectionEnd-editor.selectionStart;
@@ -239,13 +239,14 @@ function addPhrase(target,words){
  if(isNote)noteStats();else if(el)resizeInput();
 }
 function dialog(title,body){
+ modal.className='';
  modal.innerHTML=`<div class="bar"><h2 id="modalTitle">${title}</h2>${btn('dismiss','Close','close')}</div>${body}`;
  if(!modal.open)modal.showModal();
  manor.paint()
 }
 function scenePicker(list,selected,cb){
- chooseScene=i=>{write('scene',String(i));cb(i)};
- dialog('House style',list.map((n,i)=>btn('scene:'+i,n,i===selected?'check':i===1?'sun':'moon',n,'rowBtn')).join(''));
+ chooseScene=i=>{write('sky',String(i));cb(i)};
+ dialog('Sky over the hall',list.map((n,i)=>btn('scene:'+i,n,i===selected?'check':['progress','sun','sun','moon','moon'][i],n,'rowBtn')).join(''));
 }
 function search(){
  dialog('Search conversations',`<input type="search" id="query" autocomplete="off" placeholder="Search titles and messages" aria-label="Search titles and messages"><div id="results"></div>`);
@@ -263,7 +264,8 @@ function search(){
  $('#query').oninput=match;match()
 }
 function action(command){
- const [opt,what,extra]=command.split(':'),i=+what;
+ const [opt,what,extra,more]=command.split(':'),i=+what;
+ if(Object.hasOwn(commands,opt))return commands[opt](what,extra,more);
  switch(opt){
  case 'alerts':return showNotifications();
  case 'toolReview':return reviewTool(what,extra);
@@ -320,7 +322,7 @@ function action(command){
  case 'threadGuide':return conversationForm(current.project,current.member,current,true);
  case 'moveChat':return conversationForm(current.project,current.member,current);
  case 'search':closeNav();return search();
- case 'about':return dialog('Local workspace',`<p>Asterhall uses independent workspace folders and any existing project folders you explicitly link. ${hub.stats.files} files · ${hub.stats.reviews} reviews · ${hub.stats.tasks} assignments. Message history is stored on this PC. Both notes are saved in this browser. Use Sticky note for messages and Draft note for personal thoughts.</p><p>Dictation runs locally with Whisper small. The live words can change as you speak. Pause or stop to add the finished text to your note or message. Audio stays in memory. The first recording can take a few seconds to process.</p><div class="keyRows"><p>Toggle notes <kbd>Alt N</kbd></p><p>Open draft note <kbd>Alt Shift N</kbd></p><p>Search <kbd>Ctrl K</kbd></p><p>New line in a message <kbd>Shift Enter</kbd></p><p>Save or review a message <kbd>Enter</kbd></p></div>`);
+ case 'about':return dialog('Local workspace',`<p>Asterhall uses independent workspace folders and any existing project folders you explicitly link. ${hub.stats.files} files · ${hub.stats.reviews} reviews · ${hub.stats.tasks} assignments. Message history is stored on this PC. Both notes are saved in this browser. Use Sticky note for messages and Draft note for personal thoughts.</p><p>The hall, the brief, decisions, tasks and handoffs are stored on this PC and shared by every session in a project.</p><p>Dictation runs locally with Whisper small. The live words can change as you speak. Pause or stop to add the finished text to your note or message. Audio stays in memory. The first recording can take a few seconds to process.</p><div class="keyRows"><p>Toggle notes <kbd>Alt N</kbd></p><p>Open draft note <kbd>Alt Shift N</kbd></p><p>Search <kbd>Ctrl K</kbd></p><p>New line in a message <kbd>Shift Enter</kbd></p><p>Save or review a message <kbd>Enter</kbd></p></div>`);
  case 'note':return showNote(filePreview.active||!noteOpen);
  case 'pickNote':return showNote(true,true,what);
  case 'paste':return showNote(true,true,'note');

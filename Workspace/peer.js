@@ -12,15 +12,6 @@ function peerQueue(){
  <div id="peerInbox">${rows||'<div class="peerEmpty">No peer requests yet.</div>'}</div>
  <p>Use <code>$asterhall-peer</code> in an agent chat, or choose a reviewer before sending a task in Asterhall.</p>`)
 }
-function peerPicker(agents,t){
- if(agents.length!==1)return '';
- const others=teamFor(t).filter(i=>i!==agents[0]&&hub.agents[i]?.installed);
- if(!others.length)return '';
- return `<label class="peerPicker">Allow one peer review
-   <select id="peerTarget"><option value="">Ask me first</option>
-   ${others.map(i=>`<option value="${i}">${team[i].name} · ${esc(settingSummary(i))}</option>`).join('')}</select>
-   <small>Authorizes one read-only consultation in a separate DM. A review uses the selected agent’s quota.</small></label>`
-}
 function peerMarkup(p){
  if(p.peerLink)return btn('thread:'+p.peerLink,'Open peer chat','message','Open peer chat','reviewBatch');
  const r=hub.peers?.find(row=>row.request===p.id);

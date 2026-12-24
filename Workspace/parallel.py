@@ -112,6 +112,8 @@ class Copies:
         self.changes=[]
         self.board=[]
         self.delivered={}
+        self.waiting={}      # Personal lines shown above the shared board.
+        self.route=None      # Handles typed team lines. Plain updates keep working without it.
         self.markers=set()
         self.notes=0
         self.created=False
@@ -145,8 +147,10 @@ class Copies:
         (self.root/'checkpoint.json').write_text(json.dumps(self.baseline),encoding='utf8')
 
     def distribute(self):
-        text='\n\n'.join(self.board)
+        board='\n\n'.join(self.board)
         for i,tree in self.trees.items():
+            mine=self.waiting.get(i)
+            text=('WAITING FOR YOU\n'+'\n'.join('- '+line for line in mine)+'\n\nTEAM BOARD\n' if mine else '')+board
             if self.delivered.get(i)==text:continue
             temp=self.root/('mail-'+str(i))
             try:
@@ -240,7 +244,7 @@ class Copies:
             except (OSError,Unsafe):continue
             for line in data.decode('utf8','replace').splitlines(keepends=True):
                 if not line.endswith('\n'):break
-                msg=line.strip()[:640]
+                msg=line.strip()[:2600 if line.lstrip().startswith('::') else 640]
                 key=(i,msg)
                 if msg and key not in self.markers and self.notes<48:
                     self.notes+=1
@@ -250,6 +254,11 @@ class Copies:
                         except (OSError,Unsafe):
                             self.board.append(names[i]+' · Input unavailable. Check path, size or file readiness.')
                         continue
+                    if msg.startswith('::') and self.route:
+                        filed=self.route(i,msg)
+                        if filed is not None:
+                            if filed:self.board.append(filed)
+                            continue
                     self.board.append(names[i]+' · '+msg)
                     post(i,msg,'Team update')
         if len(finished)<len(self.trees):self.media(names,finished)

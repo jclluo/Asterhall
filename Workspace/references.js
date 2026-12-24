@@ -18,6 +18,7 @@ function refPlain(text,summary){
  }
  return out+esc(text.slice(last));
 }
+// summary: true drops every link, 'web' keeps web links for text without a source message.
 function postBody(text,summary=false,bold=true){
  let out='',last=0;
  const tokens=/\*\*([^*\n]+)\*\*|`([^`\n]+)`|!?\[([^\]\n]{1,500})\]\(((?:[^()\n]|\([^()\n]*\))+)\)/g;
@@ -29,7 +30,7 @@ function postBody(text,summary=false,bold=true){
    out+=local?refButton(path,path,summary):'<code>'+esc(m[2])+'</code>';
   }else{
    const raw=m[4].trim().replace(/^<(.+)>$/,'$1');
-   if(/^https?:\/\//i.test(raw))out+=summary?esc(m[3]):`<a href="${esc(raw)}" target="_blank" rel="noopener noreferrer" class="webRef">${esc(m[3])} ↗</a>`;
+   if(/^https?:\/\//i.test(raw))out+=summary===true?esc(m[3]):`<a href="${esc(raw)}" target="_blank" rel="noopener noreferrer" class="webRef">${esc(m[3])} ↗</a>`;
    else if((fileEnding.test(raw)&&!/[a-z]+:(?![/\\]|\d+$)/i.test(raw)||/^(?:file:\/\/\/|\/?[A-Za-z]:[/\\])/i.test(raw)||!/^([a-z][a-z0-9+.-]*:|[/\\]{2}|#)/i.test(raw))&&raw.length<=2048)
     out+=refButton(raw,m[3].replace(/^`|`$/g,''),summary);
    else out+=esc(m[0]);
@@ -39,13 +40,42 @@ function postBody(text,summary=false,bold=true){
  return out+refPlain(text.slice(last),summary);
 }
 
+// Fenced code stands apart from the text around it. An unclosed fence runs to the end of the message.
+function fences(text){
+ const parts=[];let words=[],code=null;
+ const flush=()=>{const s=words.join('\n').replace(/^(?:[ \t]*\n)+|\s+$/g,'');if(s.trim())parts.push({text:s});words=[]};
+ for(const line of text.split(/\r?\n/)){
+  const mark=/^([ \t]*)(`{3,}|~{3,})(.*)$/.exec(line);
+  if(code){
+   if(mark&&mark[2][0]===code.mark[0]&&mark[2].length>=code.mark.length&&!mark[3].trim()){parts.push(code);code=null}
+   else code.lines.push(line.startsWith(code.indent)?line.slice(code.indent.length):line.trimStart());
+  }else if(mark&&!(mark[2][0]==='`'&&mark[3].includes('`'))){
+   flush();code={mark:mark[2],indent:mark[1],lang:/^[\w+#.-]{1,24}/.exec(mark[3].trim())?.[0]||'',lines:[]};
+  }else words.push(line);
+ }
+ flush();if(code)parts.push(code);
+ return parts
+}
+function postBlocks(text){
+ const parts=fences(text);
+ if(!parts.some(p=>p.lines))return `<p>${postBody(text)}</p>`;
+ return parts.map(p=>p.lines?`<div class="codeBlock">${p.lang?`<span>${esc(p.lang)}</span>`:''}<pre><code>${esc(p.lines.join('\n'))}</code></pre></div>`:`<p>${postBody(p.text)}</p>`).join('')
+}
+// The collapsed line of a long message shows its words, not its code.
+const postLead=text=>fences(text).filter(p=>p.text).map(p=>p.text).join(' ').trim()||'Code';
+
 const filePreview=(()=>{
  const panel=document.getElementById('fileView'),menu=document.getElementById('fileMenu');
  let disposeFiles=null;
  let selected=null,source=null,url='',menuOwner=null;
  const size=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB';
  const control=(id,glyph,label,compact=false)=>`<button type="button" data-file-action="${id}" title="${label}" aria-label="${label}">${icon(glyph)}${compact?'':esc(label)}</button>`;
- const filePost=el=>({thread:current.id,post:el.closest('article').dataset.post,...(el.dataset.attachment?{attachment:el.dataset.attachment}:{ref:el.dataset.ref})});
+ const origin=el=>{
+  const box=el.closest('[data-source],article[data-post]');
+  if(!box.dataset.source)return {thread:current.id,post:box.dataset.post};
+  const [thread,post]=box.dataset.source.split(':');return {thread,post}
+ };
+ const filePost=el=>({...origin(el),...(el.dataset.attachment?{attachment:el.dataset.attachment}:{ref:el.dataset.ref})});
  const request=(ref,action)=>api('reference',{...ref,action});
  function clear(){
   if(menu.matches(':popover-open'))menu.hidePopover();
@@ -206,7 +236,7 @@ const filePreview=(()=>{
    view.textContent=err.message;
   }finally{view.setAttribute('aria-busy','false')}
  }
- const fileTarget=e=>e.target.closest('#history article [data-ref],#history article [data-attachment]');
+ const fileTarget=e=>e.target.closest('#history article [data-ref],#history article [data-attachment],[data-source] [data-ref]');
  document.addEventListener('click',e=>{
   const el=fileTarget(e);
   if(!el||e.button!==0)return;

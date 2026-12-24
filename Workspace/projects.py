@@ -6,9 +6,12 @@ import os
 import subprocess
 import sys
 import uuid
+import archive
+import mail
 import preferences
 import discussion
 import profiles
+import sessions
 
 GENERAL='Workbench'
 THEMES=('frost','dusk','bloom','asterhall')
@@ -22,6 +25,9 @@ def setup(db,projects):
         thread text primary key references threads(id) on delete cascade,
         topic text not null, description text not null, revision integer not null)""")
     discussion.setup(db)
+    archive.setup(db)
+    mail.setup(db)
+    sessions.setup(db)
     # Existing reviews must remain anchored to their original project even after a move.
     db.execute("""insert or ignore into asterhall_job_roots select distinct j.post,t.project
         from jobs j join threads t on j.thread=t.id where j.post is not null and j.mode='work'""")
@@ -45,6 +51,9 @@ def root(db,projects,key):
     except (OSError,RuntimeError):
         raise ValueError('Project folder unavailable. Reconnect the drive or check its location.')
     return path
+
+def team(row):
+    return json.loads(row['team']) if row else list(profiles.SLOTS)
 
 def allowed(row,agent):
     if agent is None:return

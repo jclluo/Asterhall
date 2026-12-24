@@ -145,7 +145,9 @@ def target(host,args):
             parallel.verify(path)
             return path,name,None,True
         raw=args.get('ref')
-        if not isinstance(raw,str) or not 0<len(raw)<=2048 or raw not in body.get('text',''):
+        # Team lines are stored next to the message text, and can cite files too.
+        cited='\n'.join([body.get('text',''),*(s.get('text','') for s in body.get('signals') or [])])
+        if not isinstance(raw,str) or not 0<len(raw)<=2048 or raw not in cited:
             raise ValueError('This file was not cited in the selected message.')
         key=row[1]
         if body.get('quote'):
@@ -156,7 +158,7 @@ def target(host,args):
         try:result=run_files.from_message(host,thread,body,raw)
         except (OSError,ValueError):result=None
         if result:return result
-    path,line=cited_path(root,key,raw,body['text'])
+    path,line=cited_path(root,key,raw,cited)
     return path,path.name,line,False
 
 

@@ -1,10 +1,14 @@
 """Local reference routing and file safety. No native actions leave the test."""
+import json
 import os
+import subprocess
 import uuid
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import collab as c
+import headless
 import references as refs
 import test_parallel
 
@@ -43,6 +47,14 @@ class References(unittest.TestCase):
                      r'\\host\share\file.md','file://remote/file.md','https://invalid/README.md',
                      'item/NUL.txt','file:///C:/Windows/win.ini','nested/../file.md'):
             with self.assertRaises(ValueError,msg=name):refs.handle(c,self.cite(name))
+
+    def test_team_lines_can_cite_files(self):
+        name='docs/'+self.doc.name
+        with c.database(True) as db:
+            post=c.add(db,'sample',dict(author=0,text='Finished.',signals=[dict(verb='handoff',text=f'Next: read `{name}`')]))
+        args=dict(post=post,thread='sample',ref=name,action='inspect')
+        self.assertEqual(refs.handle(c,args)['path'],str(self.doc))
+        with self.assertRaises(ValueError):refs.handle(c,dict(args,ref='docs/other.md'))
 
     def test_short_paths_with_explicit_base(self):
         folder=self.project/'film'
@@ -120,3 +132,46 @@ class References(unittest.TestCase):
         for action in ('reveal','open'):
             with self.assertRaises(ValueError):refs.handle(c,dict(args,action=action))
         with self.assertRaises(ValueError):refs.handle(c,dict(args,attachment='att_'+'0'*32))
+
+
+# Runs the message formatter from references.js without a page.
+FORMAT = r"""
+const fs=require('node:fs'),vm=require('node:vm');
+const [icons,source]=['icons.js','references.js'].map(name=>fs.readFileSync(name,'utf8'));
+const code=icons.split(/\r?\n/).find(x=>x.startsWith('const esc='))+"\nconst icon=()=>'';\n"+source.split('const filePreview=')[0]+
+ '\nfor(const t of texts)out.push([postBlocks(t),postLead(t)]);';
+const out=[];
+vm.runInNewContext(code,{texts:JSON.parse(fs.readFileSync(0,'utf8')),out});
+process.stdout.write(JSON.stringify(out));
+"""
+
+
+@unittest.skipUnless(headless.NODE.is_file(), 'Node.js is not installed')
+class Messages(unittest.TestCase):
+    def format(self, *texts):
+        run = subprocess.run([str(headless.NODE), '-e', FORMAT], input=json.dumps(texts).encode(), capture_output=True,
+                             cwd=Path(__file__).parent, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        self.assertEqual(run.returncode, 0, run.stderr.decode('utf8', 'replace'))
+        return json.loads(run.stdout)
+
+    def test_code_block(self):
+        (html, lead), = self.format('Fixed in `run`:\n\n```python\nif a < b:\n    x = "**no**"\n\n\nopen("slug.py")\n```\n\nDone.')
+        self.assertEqual(html, '<p>Fixed in <code>run</code>:</p><div class="codeBlock"><span>python</span><pre><code>'
+                               'if a &lt; b:\n    x = &quot;**no**&quot;\n\n\nopen(&quot;slug.py&quot;)</code></pre></div><p>Done.</p>')
+        self.assertEqual(lead, 'Fixed in `run`: Done.')
+
+    def test_fences(self):
+        plain, tilde, nested, listed, unclosed, inline, hostile = [html for html, _ in self.format(
+            'One.\n\nTwo.', '~~~\n```\n~~~', '````md\n```js\nlet a\n```\n````', '- Step:\n  ```\n  a\n    b\n  ```',
+            'Start\n```\n<b>', '```one line``` stays inline', '```"><img src=x onerror=alert(1)>\n</code><script>\n```')]
+        self.assertEqual(plain, '<p>One.\n\nTwo.</p>')
+        self.assertIn('<code>```</code>', tilde)
+        self.assertIn('<span>md</span><pre><code>```js\nlet a\n```</code>', nested)
+        self.assertIn('<code>a\n  b</code>', listed)
+        self.assertEqual(unclosed, '<p>Start</p><div class="codeBlock"><pre><code>&lt;b&gt;</code></pre></div>')
+        self.assertNotIn('codeBlock', inline)
+        self.assertNotIn('<img', hostile)
+        self.assertNotIn('<script', hostile)
+
+    def test_only_code(self):
+        self.assertEqual(self.format('```\na\n```'), [['<div class="codeBlock"><pre><code>a</code></pre></div>', 'Code']])

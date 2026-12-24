@@ -16,7 +16,7 @@ function navProjects(){
  $('#threads').innerHTML=hub.projects.map(p=>{
    const rooms=groups.filter(t=>t.project===p.id);
    return `<div class="projectBranch" style="--tone:${worlds[p.theme].accent}">
-    ${btn('project:'+p.id,p.title,'',`<i class="projectGlyph">${icon('layers')}</i><span>${esc(p.title)}</span>${icon('go')}`,chosen===p?'chosen':'')}
+    ${btn('project:'+p.id,p.title,'',`<i class="projectGlyph">${icon('layers')}</i><span>${esc(p.title)}</span>${hub.pulse?.[p.id]?.mine?`<small class="navBadge" title="Questions for you">${hub.pulse[p.id].mine}</small>`:''}${icon('go')}`,chosen===p?'chosen':'')}
     ${chosen===p?`<div class="branchItems">${rooms.sort(recentFirst).map(navRoom).join('')}${btn('newIn:'+p.id,'New conversation','plus','New chat')}</div>`:''}</div>`
  }).join('');
  $('#generalChats').innerHTML=groups.filter(t=>!projectById(t.project)).sort(recentFirst).map(navRoom).join('')+
@@ -34,35 +34,33 @@ function navProjects(){
  $('#dest').innerHTML=all().filter(t=>!t.archived).map(t=>`<option value="${esc(t.id)}">${esc([projectById(t.project)?.title,t.member!=null?team[t.member].name:'',t.title].filter(Boolean).join(' · '))}</option>`).join('');
  $('#dest').value=current.archived?defaultChat().id:current.id
 }
+function tileNote(p){
+ const v=hub.pulse?.[p.id],open=v?['todo','doing','blocked','review'].reduce((n,k)=>n+(v.tasks[k]||0),0):0;
+ return v?.mine?count(v.mine,'question')+' for you':open?count(open,'open task'):p.linked?'Linked folder':'Asterhall folder'
+}
 function projectBoard(){
  const root=$('#projectView'),p=projectById(projectPage);
  const remembered=root.scrollTop;
  const open=projectPage&&projectPage!=='all'&&p;
+ // Never redraw under someone who is typing. The desk catches up when the field loses focus.
+ if(root.contains(document.activeElement)&&document.activeElement.matches('textarea,input,select')){
+  document.activeElement.addEventListener('focusout',()=>setTimeout(()=>{if(projectPage)projectBoard()},140),{once:true});return
+ }
  if(!open){
-  root.innerHTML=`<div class="shelf"><div class="shelfHead"><div><span class="overline">Asterhall library</span><h1>Projects</h1></div>
+  root.innerHTML=`<div class="shelf"><div class="shelfHead"><h1>Projects</h1>
      ${btn('projectEdit','New project','plus','New project','primary')}</div>
      <div class="libraryGrid">${hub.projects.map(card=>{
       const jobs=projectJobs(card).length,rooms=roomsOf(card).sort(recentFirst);
       return `<button class="projectTile" data-action="project:${card.id}" style="--tone:${worlds[card.theme].accent}">
         <div class="land">${projectArt(card)}<span class="tileStatus ${jobs?'busy':''}">${jobs?jobs+' working':worlds[card.theme].name}</span></div>
         <div class="tileText"><h2>${esc(card.title)}${icon('arrow')}</h2>
-        <div><span class="miniTeam">${card.team.slice(0,4).map(i=>avatar(i)).join('')}${card.team.length>4?' +'+(card.team.length-4):''}</span><span>${rooms.length} ${rooms.length===1?'chat':'chats'}</span><span>${card.linked?'Linked folder':'Asterhall folder'}</span></div></div></button>`
+        <div><span class="miniTeam">${card.team.slice(0,4).map(i=>avatar(i)).join('')}${card.team.length>4?' +'+(card.team.length-4):''}</span><span>${rooms.length} ${rooms.length===1?'chat':'chats'}</span><span>${tileNote(card)}</span></div></div></button>`
      }).join('')}
      <button class="projectEmpty" data-action="projectEdit">${icon('plus')}<b>Add a project</b><small>Start fresh or link a folder</small></button></div>
      <div class="shelfHead"><h2>Continue working</h2></div>
      ${roomList(hub.rooms.filter(t=>!t.archived&&projectById(t.project)).sort(recentFirst).slice(0,5),true)}</div>`
  }else{
-   const w=worlds[p.theme],jobs=projectJobs(p);
-   const rooms=roomsOf(p).sort(recentFirst);
-   root.innerHTML=`<div class="shelf" style="--tone:${w.accent}">
-    <div class="worldTop">${btn('projects','All projects','back','All projects')}${btn('projectEdit:'+p.id,'Edit project','edit','Edit project')}</div>
-    <section class="worldBanner">${projectArt(p,false)}<div class="worldTitle"><span class="overline">${w.name}</span><h1>${esc(p.title)}</h1></div>
-    <div class="worldPeople">${p.team.map(i=>btn('profile:'+i,'Configure '+team[i].name,'',avatar(i,true,jobs.some(j=>j.agent===i)?'work':'idle')+`<span>${team[i].name}</span>`)).join('')}</div></section>
-    <div class="folderLine">${icon('folder')}<span>${esc(p.folder)}</span><small>${p.linked?'Linked':'Asterhall'}</small></div>
-    <div class="shelfHead"><h2>Project team</h2><small>${jobs.length} working</small></div>
-    <div class="crewGrid">${p.team.map(i=>`<button data-action="profile:${i}">${avatar(i)}<span>${team[i].name}<small>${esc(settingSummary(i))}</small></span>${icon('settings')}</button>`).join('')}</div>
-    <div class="shelfHead"><h2>Conversations</h2>${btn('newIn:'+p.id,'New conversation','plus','New chat','primary')}</div>
-    ${roomList(rooms,false)}</div>`
+   keepDrafts(root,()=>{root.innerHTML=projectDesk(p)});bindDesk(root);
  }
  root.scrollTop=remembered;manor.paint();
 }
@@ -78,6 +76,7 @@ function openProject(id='all'){
  filePreview.clear();
  if(activeVoice?.target.startsWith('chat')){voice.stop();notify('Finishing dictation in the original draft.')}
  if(modal.open)modal.close();
+ if(projectById(id)&&id!==projectPage){deskQuery='';deskKind='all'}
  projectPage=projectById(id)?id:'all';isHome=true;
  drawer=false;if(short.matches&&!noteOpen)side='none';
  const p=activeProject();

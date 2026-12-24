@@ -15,8 +15,8 @@ import roster
 
 HERE = Path(__file__).resolve().parent
 MODULES = """git_review.py work_tools.py chatfiles.py deepseek_acp.py asterhall-acp.mjs antigravity.py alerts.py
-app.js attachments.js references.js references.css references.py run_files.py run_files.js bridge.js desktop.py tray.py notice_link.py capture.js collab.py discovery.py discussion.py estate.js
-headless.py house.js icons.js index.html manor.js asterhall.py parallel.py peer.js peer.py
+app.js attachments.js references.js references.css references.py run_files.py run_files.js bridge.js desktop.py tray.py notice_link.py capture.js collab.py discovery.py discussion.py
+headless.py archive.py mail.py packets.py relay.py sessions.py signals.py hall.js hall.css palace.js salon.js desk.js desk.css briefing.js icons.js index.html asterhall.py parallel.py peer.js peer.py
 preferences.py profiles.py projects.css projects.js projects.py roster.py setup_asterhall.py
 sprites.js squad.js ui.css voice.js worlds.js
 skills/asterhall-peer/SKILL.md skills/asterhall-peer/agents/openai.yaml skills/asterhall-peer/scripts/asterhall_peer.py

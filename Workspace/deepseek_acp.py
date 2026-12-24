@@ -89,6 +89,8 @@ class Session:
                 content=update.get('content') or {}
                 if content.get('type')=='text':
                     self.parts.append(content['text'])
+            elif kind=='usage_update' and getattr(self.job,'session',None):
+                self.job.session.fill(update.get('used'),update.get('size'))
             elif kind=='tool_call':
                 self.tools[update.get('toolCallId')]=update
                 # Keep the final answer separate from tool preambles.
@@ -119,8 +121,12 @@ class Session:
     def open(self):
         init=self.rpc('initialize',dict(protocolVersion=1,clientCapabilities={},clientInfo=dict(name='Asterhall',version='1')))
         if init.get('protocolVersion')!=1:raise SessionError('DeepSeek Harness returned an unsupported ACP version.')
-        result=self.rpc('session/new',dict(cwd=str(self.job.tree),mcpServers=[]))
-        self.session=result.get('sessionId')
+        seat=getattr(self.job,'session',None)
+        result=self.reopen(seat) if seat and seat.resume else None
+        if result is None:
+            result=self.rpc('session/new',dict(cwd=str(self.job.tree),mcpServers=[]))
+            self.session=result.get('sessionId')
+            if seat:seat.native=self.session
         if not self.session:raise SessionError('DeepSeek Harness did not open an ACP session.')
         options={o['id']:o for o in result.get('configOptions',[])}
         model=self.job.settings['model'] or 'deepseek-flash'
@@ -131,7 +137,24 @@ class Session:
             self.rpc('session/set_config_option',dict(sessionId=self.session,configId='reasoning_effort',value=effort))
         return options
 
+    def reopen(self,seat):
+        """Return to an earlier session. No prompt has been sent, so a refusal can safely start a new one."""
+        try:
+            result=self.rpc('session/resume',dict(sessionId=seat.native,cwd=str(self.job.tree),mcpServers=[]))
+            # Without its settings, Asterhall cannot confirm the signed-in account and model.
+            if any(o.get('id')=='model' for o in result.get('configOptions') or []):
+                self.session=seat.native
+                return result
+        except SessionError:
+            if self.job.cancel.is_set():raise
+        seat.miss()
+        return None
+
     def prompt(self,text):
+        seat=getattr(self.job,'session',None)
+        if seat:
+            text=seat.text(text)
+            seat.sent=True
         result=self.rpc('session/prompt',dict(sessionId=self.session,prompt=[dict(type='text',text=text)]),3600)
         answer=''.join(self.parts).strip()
         if result.get('stopReason')!='end_turn' or not answer:

@@ -25,10 +25,11 @@ ERRORS={
 }
 
 
-def command(executable,work,flags):
+def command(executable,work,flags,seat=None):
     from headless import NODE
+    resume=['--resume',seat.native] if seat and seat.resume else []
     return [str(NODE),str(ROOT/'asterhall-acp.mjs'),str(executable),
-            '--mode','accept-edits' if work else 'plan',*flags]
+            '--mode','accept-edits' if work else 'plan',*flags,*resume]
 
 
 # Only literal project text reads can skip a Work approval.
@@ -256,7 +257,9 @@ def exchange(job,proc,prompt,timeout=3600):
     threading.Thread(target=reader,daemon=True).start()
     deadline=time.monotonic()+timeout
     try:
-        write(dict(kind='start',prompt=prompt))
+        seat=getattr(job,'session',None)
+        # The adapter falls back to the full prompt if the provider cannot reopen the session.
+        write(dict(kind='start',prompt=str(prompt),**({'resumed':seat.text(prompt)} if seat and seat.resume else {})))
         while True:
             if job.cancel.is_set() or time.monotonic()>=deadline:
                 write(dict(kind='cancel'))
@@ -269,6 +272,11 @@ def exchange(job,proc,prompt,timeout=3600):
             kind=event.get('kind')
             if kind=='permission':
                 permissions.open(event)
+            elif kind=='session' and seat:
+                if seat.resume and event.get('resumed') is not True:seat.miss()
+                seat.native,seat.sent=event.get('id'),True
+            elif kind=='usage' and seat:
+                seat.fill(event.get('used'),event.get('size'))
             elif kind=='result':
                 if event.get('blocked'):permissions.flag('The provider could not present a tool request.')
                 text=event.get('text')

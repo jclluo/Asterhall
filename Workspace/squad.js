@@ -26,7 +26,9 @@ function showAgent(i){
  <div role="alert" class="issue" id="settingError"></div>
  <div class="bottomButtons"><button type="button" id="resetChoice">Reset</button><button class="primary" type="submit">Save settings</button></div>
  </form>
- <div class="bottomButtons profileLinks">${btn('find:'+i,'Locate in house','house','Locate in house')}${btn('newDM:'+i,'New direct message','message','New chat')}</div>`);
+ ${sessionPanel(i)}
+ <div class="bottomButtons profileLinks">${btn('find:'+i,'Find in the hall','house','Find in the hall')}${btn('newDM:'+i,'New direct message','message','New chat')}</div>`);
+ bindSessions();
  const form=$('#agentOptions'),model=$('#modelChoice'),effort=$('#effortChoice'),other=$('#customModel');
  const inherit=$('#inheritOptions');
  const health=$('#agentHealth'),scan=$('#scanNow'),issue=$('#settingError');
@@ -41,7 +43,7 @@ function showAgent(i){
    try{
      const data=await api('rescan',{});
      hub.agents=data.agents;
-     team.forEach((p,n)=>p.state=!hub.agents[n].installed?'Unavailable':p.working?'Working':'Idle');
+     team.forEach((p,n)=>p.state=!hub.agents[n].installed?'Unavailable':p.working?'Working':hub.jobs.some(j=>j.agent===n)?'Next in line':'Idle');
      update();drawCards();
    }catch{health.textContent='Check failed. Retrying automatically.'}
    finally{scan.disabled=false;scan.textContent='Check now'}
@@ -78,12 +80,6 @@ function updateSelection(next){
  const many=next.length>1,wasMany=hub.selected.length>1;
  if(many!==wasMany||!next.length)hub.mode=many?'work':'plan';
  hub.selected=next;
-}
-function assignmentMarkup(agents,group){
- return `<section class="assignmentList">${agents.map(i=>`<div class="assignment">
-   <div>${avatar(i)}<div><b>${esc(team[i].name)}</b><small>${esc(settingSummary(i))}</small></div></div>
-   ${group?`<input data-brief="${i}" aria-label="Assignment for ${team[i].name}" placeholder="Optional focus · ${esc(team[i].role)}" maxlength="500" autocomplete="off">`:''}
-  </div>`).join('')}</section>`;
 }
 async function reviewChanges(id){
  dialog('Review changes','<section id="changeList">Reading saved versions…</section>');

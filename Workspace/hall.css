@@ -1,0 +1,54 @@
+/* The hall: a live section through the palace */
+:root{--display:"Sitka Display","Sitka Text",Georgia,"Microsoft YaHei",serif;--rose:#f29a8e;--verdigris:#7cc4b5;--brass:#d9b679;--ink:#181931;--panel:#202140}
+h1,.panelHead h2,.hallSheet h2,dialog>.bar h2,.brand{font-family:var(--display);letter-spacing:-.012em;font-weight:600}
+#home[data-sky=day]{background:#5fa9cf}#home[data-sky=dusk]{background:#20235a}#home[data-sky=station]{background:#04081e}
+.hallScroll{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.hallScroll::-webkit-scrollbar{display:none}
+.hallStage{position:relative;height:100%;min-width:100%}
+.hallStage>canvas{position:absolute;inset:0;width:100%;height:100%}
+.hallStage .plaques,.hallStage .company{position:absolute;inset:0;pointer-events:none}
+.plaque{position:absolute;pointer-events:auto;display:flex;align-items:flex-start;justify-content:flex-start;padding:0;border-radius:3px;background:none;border:1px solid transparent}
+.plaque:not(:disabled):hover{background:#ffe9b80d;border-color:#f6dca680}
+.plaque:focus-visible,.hallStage .hero:focus-visible{outline:2px solid #ffe4a5;outline-offset:1px}
+.plaque[aria-pressed=true]{border-color:#f6dca6;box-shadow:0 0 34px #f6dca638,inset 0 0 40px #f6dca61f}
+.plaque>span{display:grid;gap:0;text-align:left;margin:7px;padding:5px 11px 6px;border-radius:7px;background:#14152fd9;border:1px solid #f6dca63d;color:#fbf6ea;line-height:1.32;max-width:calc(100% - 14px)}
+.plaque b{font-family:var(--display);font-size:15px;font-weight:600;letter-spacing:.005em}
+.plaque small{font-size:11.5px;color:#d3cfe0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plaque[data-map="room:observatory"]{justify-content:center}.plaque[data-map="room:observatory"]>span{text-align:center;margin-top:auto;margin-bottom:9px}
+.plaque.calls>span{border-color:var(--rose);background:#3a1d33e6}.plaque.calls small{color:#ffc9c0}
+.compact .plaque b{font-size:13px}.compact .plaque small{font-size:10.5px}.compact .plaque>span{margin:4px;padding:3px 8px 4px}
+.hallStage .hero{position:absolute;left:0;top:0;pointer-events:auto;padding:0;background:none;border-radius:40%;overflow:visible;will-change:transform}
+.hallStage .hero:not(:disabled):hover{background:none}
+.hallStage .hero span{position:absolute;top:100%;left:50%;transform:translate(-50%,2px);display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12.5px;line-height:1.3;color:#fffaf0;background:#14152ff0;border:1px solid #ffffff26;border-radius:30px;padding:3px 9px;transition:border-color .18s}
+.hallStage .hero span{max-width:max(var(--gap,150px),46px)}.hallStage .hero b{font-weight:560;overflow:hidden;text-overflow:ellipsis}.hallStage .hero:is(:hover,:focus-visible) span{max-width:none;z-index:2}.hallStage .hero:is(:hover,:focus-visible){z-index:2}.hallStage .hero:is(:hover,:focus-visible) span{border-color:var(--t)}
+.compact .hallStage .hero span{font-size:11px;padding:2px 6px;gap:3px}.compact .hallStage .hero :is(.candle,.dot){display:none}
+/* A candle per open session: it burns down as the provider session fills. */
+.candle{position:relative;width:5px;height:15px;align-self:center;background:linear-gradient(#fff4d6,#e9cf9c) bottom/100% calc(3px + 9px*var(--left)) no-repeat;border-radius:1px}
+.candle:before{content:"";position:absolute;left:50%;bottom:calc(3px + 9px*var(--left));width:4px;height:5px;transform:translateX(-50%);border-radius:50% 50% 45% 45%;background:#ffc46b;box-shadow:0 0 6px #ffb457}
+.candle.low:before{background:var(--rose);box-shadow:0 0 6px var(--rose)}
+.hallTitle{position:absolute;left:clamp(12px,2.2cqw,30px);top:clamp(12px,2.6cqh,26px);max-width:min(390px,46%);text-shadow:0 1px 10px #0a0c26c0}
+.hallTitle button{padding:0 4px;gap:9px;color:#fffaf0;text-shadow:inherit;max-width:100%}
+.hallTitle button:not(:disabled):hover{background:none;color:#ffe9bd}
+.hallTitle h1{font-size:clamp(22px,2.6cqw,35px);line-height:1.18;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hallTitle p{margin:3px 5px 0;font-size:13.5px;color:#f0ebf6}
+#home[data-sky=day] .hallTitle{text-shadow:0 1px 9px #143c56d0}
+.hallTools{position:absolute;right:clamp(10px,2cqw,26px);top:clamp(10px,2.4cqh,24px);display:flex;gap:2px;padding:4px;border-radius:13px;background:#14152fd9;border:1px solid #f6dca62e}
+.hallTools button{min-height:34px;min-width:34px;padding:0 9px;font-size:13px;color:#eeeaf5}.hallTools svg{width:16px;height:16px}
+.hallAsk{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(620px,calc(100% - 28px));display:flex;gap:6px;padding:6px;border-radius:15px;background:#14152fed;border:1px solid #f6dca647;box-shadow:0 10px 34px #0508209c}
+.hallAsk input{flex:1;min-width:0;border:0;background:none;padding:9px 12px;font-size:15px}.hallAsk input:focus-visible{outline:none}
+.hallAsk:focus-within{border-color:var(--accent)}.hallAsk .primary{padding:9px 15px;border-radius:10px}.hallAsk .primary svg{width:15px}
+.hallSheet{position:absolute;top:clamp(62px,9cqh,78px);bottom:86px;right:clamp(10px,2cqw,26px);width:min(384px,calc(100% - 20px));padding:16px 18px 18px;overflow:auto;border-radius:17px;background:#1c1d3cf5;border:1px solid #f6dca63d;box-shadow:0 18px 50px #05082199;animation:sheet .2s ease-out;overscroll-behavior:contain}
+.hallSheet.left{right:auto;left:clamp(10px,2cqw,26px);top:clamp(88px,12cqh,98px)}
+@keyframes sheet{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.hallSheet .bar{margin:-2px -6px 8px 0}.hallSheet h2{font-size:21px}
+.hallSheet h3{margin:17px 0 7px;font-size:12.5px;font-weight:600;letter-spacing:0;color:#bdb9d2}
+.hallSheet .lead{color:#c5c2d8;font-size:13.5px;margin:0 0 12px}
+.hallSheet .panel{padding:0;border:0;background:none;margin:0}.hallSheet .panelHead h2{font-size:15px;font-family:inherit}
+.sheetFoot{display:flex;gap:7px;margin-top:17px;flex-wrap:wrap}.sheetFoot button{background:var(--fill);border:1px solid var(--line)}.sheetFoot .primary{background:var(--accent);border-color:transparent}
+@media(max-width:760px){
+ .hallTitle{max-width:calc(100% - 178px)}.hallTools button{padding:0 7px;min-width:32px}.hallTools span{display:none}
+ .hallSheet,.hallSheet.left{left:8px;right:8px;width:auto;top:auto;bottom:8px;max-height:min(66cqh,520px);z-index:3}
+ .hallAsk .primary{font-size:0;gap:0;padding:9px 12px}.hallAsk input{font-size:16px}
+}
+#home{container-type:size}
+@media(prefers-reduced-motion:reduce){.hallSheet{animation:none}}

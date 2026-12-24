@@ -20,9 +20,10 @@ os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
 ROOT = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
 APP = "asterhall-local-workspace-1"
-FILES = {"index.html": "text/html", "ui.css": "text/css", "projects.css": "text/css", "references.css": "text/css"}
-FILES.update(dict.fromkeys(["app.js", "squad.js", "peer.js", "projects.js", "worlds.js", "icons.js", "sprites.js", "house.js", "estate.js",
-                            "manor.js", "references.js", "run_files.js", "bridge.js", "attachments.js", "voice.js", "capture.js"], "text/javascript"))
+FILES = {"index.html": "text/html", "ui.css": "text/css", "projects.css": "text/css", "references.css": "text/css",
+         "hall.css": "text/css", "desk.css": "text/css"}
+FILES.update(dict.fromkeys(["app.js", "squad.js", "peer.js", "projects.js", "worlds.js", "icons.js", "sprites.js", "palace.js", "salon.js",
+                            "hall.js", "desk.js", "briefing.js", "references.js", "run_files.js", "bridge.js", "attachments.js", "voice.js", "capture.js"], "text/javascript"))
 inference = threading.Lock()
 model = None
 model_error = False
@@ -229,6 +230,11 @@ class Workspace(BaseHTTPRequestHandler):
                     index=int(params['index'][0]) if 'index' in params else None
                     return self.reply(200,**collab.changes(params.get('batch',[''])[0],index))
                 except (OSError,ValueError):return self.reply(400,error='Review unavailable.')
+            if path=='/api/desk':
+                try:return self.reply(200,**collab.desk(params.get('project',[''])[0]))
+                except ValueError as exc:return self.reply(404,error=str(exc)[:140])
+            if path=='/api/context':
+                return self.reply(200,**collab.context_receipt(params.get('post',[''])[0]))
             if path=='/api/records':
                 return self.reply(200,**collab.dossier(params.get('thread',[''])[0]))
             return self.reply(404)
@@ -271,7 +277,8 @@ class Workspace(BaseHTTPRequestHandler):
                 return self.reply(400,error='Invalid peer request.')
             except ValueError as e:return self.reply(400,error=str(e)[:180])
             except Exception:return self.reply(500,error='Peer service unavailable. Check receipt before retrying.')
-        if self.path in ('/api/send','/api/new','/api/stop','/api/settings','/api/rescan','/api/resolve','/api/project','/api/move','/api/pick-folder','/api/peer-decision','/api/retry-plan','/api/tool-decision','/api/tool-details','/api/alerts','/api/reference','/api/git-review'):
+        if self.path in ('/api/send','/api/new','/api/stop','/api/settings','/api/rescan','/api/resolve','/api/project','/api/move','/api/pick-folder','/api/peer-decision','/api/retry-plan','/api/tool-decision','/api/tool-details','/api/alerts','/api/reference','/api/git-review',
+                         '/api/briefing','/api/record','/api/brief','/api/answer','/api/session'):
             if (self.headers.get('Host')!=self.local_host or self.headers.get('Origin')!='http://'+self.local_host
                     or self.headers.get('Content-Type')!='application/json'
                     or self.headers.get('X-Asterhall-Client')!='workspace'):
