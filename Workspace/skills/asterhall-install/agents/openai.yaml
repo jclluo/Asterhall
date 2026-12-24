@@ -1,0 +1,4 @@
+interface:
+  display_name: "Install Asterhall"
+  short_description: "Set up Asterhall with a custom agent roster and artwork"
+  default_prompt: "Use $asterhall-install to set up Asterhall with my local providers and a custom team."

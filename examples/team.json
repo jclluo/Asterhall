@@ -1,0 +1,37 @@
+{
+  "owner": "You",
+  "bots": [
+    {
+      "id": "codex",
+      "name": "Builder",
+      "role": "Implementation",
+      "provider": "codex",
+      "sprite": "bot",
+      "tint": "#b9a1ff"
+    },
+    {
+      "id": "antigravity",
+      "name": "Scout",
+      "role": "Research",
+      "provider": "antigravity",
+      "sprite": "bot",
+      "tint": "#61d9ea"
+    },
+    {
+      "id": "claude",
+      "name": "Reviewer",
+      "role": "Code review",
+      "provider": "claude",
+      "sprite": "bot",
+      "tint": "#ffbb77"
+    },
+    {
+      "id": "deepseek",
+      "name": "Tester",
+      "role": "Verification",
+      "provider": "deepseek",
+      "sprite": "bot",
+      "tint": "#80bcff"
+    }
+  ]
+}

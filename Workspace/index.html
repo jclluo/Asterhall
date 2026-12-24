@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en" data-storage="__ASTERHALL_STORAGE__">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#101118"><title>Asterhall · Home</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%23151327'/%3E%3Cg stroke='%23bdaaff' stroke-width='3' fill='none'%3E%3Cellipse cx='20' cy='20' rx='17' ry='7' transform='rotate(35 20 20)'/%3E%3Cellipse cx='20' cy='20' rx='17' ry='7' transform='rotate(-35 20 20)'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="projects.css"><link rel="stylesheet" href="references.css">
+<script defer src="icons.js"></script><script defer src="sprites.js"></script><script defer src="house.js"></script><script defer src="estate.js"></script><script defer src="manor.js"></script><script defer src="voice.js"></script><script defer src="bridge.js"></script><script defer src="squad.js"></script><script defer src="worlds.js"></script><script defer src="projects.js"></script><script defer src="peer.js"></script><script defer src="attachments.js"></script><script defer src="run_files.js"></script><script defer src="references.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<div id="layout">
+  <aside id="nav" aria-label="Workspace navigation">
+    <div class="brand"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><g stroke-width="2.8"><ellipse stroke="#cec2ff" cx="20" cy="20" rx="18" ry="7.8" transform="rotate(-33 20 20)"/><ellipse stroke="#9483ff" cx="20" cy="20" rx="18" ry="7.8" transform="rotate(33 20 20)"/></g><circle cx="20" cy="20" r="3.6" fill="white"/></svg>Asterhall<button data-action="nav" title="Collapse sidebar" data-icon="sidebar"></button></div>
+    <div class="navInner">
+      <button class="new" data-action="new"><i data-icon="plus"></i>New conversation</button>
+      <button data-action="search"><i data-icon="search"></i>Search<kbd>Ctrl K</kbd></button>
+      <button data-action="home"><i data-icon="house"></i>Home</button>
+      <button data-action="projects"><i data-icon="layers"></i>Projects</button>
+      <button data-action="peerInbox"><i data-icon="message"></i>Peer requests<small id="peerCount" hidden></small></button>
+      <button data-action="squad"><i data-icon="cast"></i>Squad</button>
+      <section><h3>Projects</h3><div id="threads"></div></section>
+      <section><h3>General chats</h3><div id="generalChats"></div></section>
+      <section><h3>Direct messages</h3><div id="members"></div></section>
+    </div>
+    <button class="account" data-action="about"><strong>Y</strong><span>You<small>Local workspace</small></span><i data-icon="settings"></i></button>
+  </aside>
+  <main>
+    <header>
+      <button id="menu" data-icon="sidebar" data-action="nav" title="Open sidebar"></button>
+      <div id="heading"></div><div class="headActions">
+        <button hidden id="workFiles" data-action="workFiles" title="Work files" aria-label="Work files" aria-controls="fileView"><i data-icon="layers"></i><span>Files</span></button>
+        <button hidden id="roomInfo" data-action="roomInfo" data-icon="folder" title="Files, reviews and assignments"></button>
+        <button id="talking" data-action="recording" hidden></button>
+        <button id="alertBell" data-icon="bell" data-action="alerts" title="Notifications" aria-label="Notifications"></button>
+        <button id="teamToggle" data-action="team" title="Show or hide squad" data-icon="cast"></button>
+        <button id="noteToggle" data-action="note" title="Notes (Alt + N)" aria-controls="note" aria-expanded="false"><i data-icon="pen"></i>Notes</button>
+      </div>
+    </header>
+    <div id="content">
+      <section id="center">
+        <div id="home"></div><div id="projectView" hidden></div>
+        <div id="room" hidden>
+          <div id="chatDrop" hidden><i data-icon="clip"></i><strong>Drop files into this message</strong><small>Up to 8 files · 64 MiB total</small></div>
+          <button id="threadGuide" type="button" hidden data-action="threadGuide" aria-haspopup="dialog">
+            <i data-icon="pin"></i><span class="guideKey">Topic</span><strong></strong>
+            <span class="guideSummary"></span><small></small><i data-icon="edit"></i>
+          </button>
+          <div id="feed" tabindex="0" aria-label="Conversation"><div id="history"></div></div>
+          <div id="composing">
+            <div class="composer">
+              <div id="runLine" hidden></div>
+              <div id="contextLine" hidden></div>
+              <div id="routeLine" hidden>
+                <button data-action="recipients" id="recipients" title="Choose recipients"></button>
+                <button data-action="mode" id="mode" title="Switch between planning and editing">Plan</button>
+              </div>
+              <input id="chooseFiles" type="file" multiple hidden>
+              <div id="pickedFiles" hidden aria-label="Message attachments" aria-live="polite"></div>
+              <textarea rows="2" id="message" aria-label="Message" placeholder="Write a message…"></textarea>
+              <div id="messageVoice"></div>
+              <div class="row"><button type="button" id="attach" title="Attach files" data-icon="clip"></button><button data-action="mention" title="Insert a name" data-icon="at"></button><button data-action="paste" id="fromNote" title="Open sticky note for chat"><i data-icon="pen"></i>Note</button><span class="spacer"></span><button id="chatMic" data-action="chatMic" title="Dictate into message"><i data-icon="mic"></i>Dictate</button><button id="send" title="Save or review message" data-icon="send" data-action="send"></button></div>
+            </div>
+            <div class="notice"><i data-icon="lock"></i><span id="chatNotice">Local only</span></div>
+          </div>
+        </div>
+      </section>
+      <button id="shade" hidden aria-label="Close panel" data-action="closePanels"></button>
+      <aside id="right">
+        <section id="fileView" hidden aria-label="File preview"></section>
+        <section id="squad"></section>
+        <section id="note" hidden aria-label="Notes">
+          <div class="bar"><h2>Notes</h2><button data-action="wide" title="Expand note" data-icon="expand"></button><button data-action="closeNote" title="Close note" data-icon="close"></button></div>
+          <div class="noteKinds" role="group" aria-label="Choose a note">
+            <button id="stickyTab" data-action="pickNote:note" aria-pressed="true" aria-controls="thought"><i data-icon="message"></i>Sticky note</button>
+            <button id="draftTab" data-action="pickNote:personalNote" aria-pressed="false" aria-controls="draftNote" title="Open draft note (Alt + Shift + N)"><i data-icon="lock"></i>Draft note</button>
+          </div>
+          <div class="privacy" id="noteHint">For your next message. You choose what to add.</div>
+          <div class="notePaper">
+            <textarea id="thought" spellcheck="true" aria-label="Sticky note" aria-describedby="noteHint" placeholder="What do you want to tell the team?"></textarea>
+            <textarea id="draftNote" hidden autocomplete="off" spellcheck="false" aria-label="Draft note" aria-describedby="noteHint" placeholder="Save a thought for yourself…"></textarea>
+            <div class="stats"><span id="saved" role="status"></span><span id="count"></span></div>
+          </div>
+          <div class="speech" id="noteVoice"></div>
+          <div class="row noteTools">
+            <button data-action="copy" title="Copy note" data-icon="copy"></button>
+            <button data-action="export" title="Save as text" data-icon="save"></button>
+            <button data-action="clear" title="Clear note" data-icon="trash"></button>
+            <span class="spacer"></span>
+            <select id="lang" title="Speech recognition language" aria-label="Speech recognition language"><option value="auto">Auto detect</option><option value="en">English</option><option value="zh">简体中文</option></select>
+          </div>
+          <button id="noteMic" data-action="noteMic" class="recorder"><i data-icon="mic"></i>Dictate a thought</button>
+          <div class="noteFooter">
+            <div class="destination"><span>To</span><select id="dest" aria-label="Destination conversation"></select></div>
+            <button id="insert" data-action="insert" class="primary"></button>
+            <div class="notice">You review the message before sending.</div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+<dialog id="modal" aria-labelledby="modalTitle"></dialog>
+<div id="fileMenu" popover="auto" role="group" aria-label="File actions"></div>
+<div id="toast" role="status"></div>
+</body></html>

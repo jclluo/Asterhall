@@ -1,0 +1,402 @@
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));
+const modal=$('#modal'),layout=$('#layout'),thought=$('#thought'),message=$('#message');
+const btn=(action,title,glyph='',text='',cl='')=>`<button class="${cl}" data-action="${action}" title="${esc(title)}" aria-label="${esc(title)}">${glyph?icon(glyph):''}${text}</button>`;
+for(const el of $$('[data-icon]')){
+ el.innerHTML=icon(el.dataset.icon);if(el.title)el.setAttribute('aria-label',el.title)
+}
+function now(){return Date.now()}
+const storePrefix='asterhall.workspace.'+document.documentElement.dataset.storage+'.';
+let memory={},timer;
+const unsaved=new Set();
+function read(k,def=''){
+ if(unsaved.has(k))return memory[k];
+ try{return localStorage.getItem(storePrefix+k)??memory[k]??def}catch{return memory[k]??def}
+}
+function write(k,s){
+ memory[k]=s;
+ try{localStorage.setItem(storePrefix+k,s);unsaved.delete(k);return true}
+ catch{unsaved.add(k);notify('Browser storage is unavailable. Export your note before closing.');return false}
+}
+function readMany(k){try{const arr=JSON.parse(read(k,'[]'));return Array.isArray(arr)?arr:[]}catch{return []}}
+function notify(text){
+ $('#toast').textContent=text;$('#toast').classList.add('visible');clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('visible'),4300)
+}
+const builtins=[];
+const dms=[];
+const defaultChat=()=>find('general')||hub.rooms.find(t=>!t.archived)||builtins[0];
+const custom=readMany('threads').filter(t=>/^t[\da-z]+$/.test(t?.id)&&typeof t.title==='string');
+const all=()=>[...(hub.rooms.length?hub.rooms:dms),...custom,...builtins];
+const find=id=>all().find(t=>t.id===id);
+const messages=t=>t.connected?[...(t.id.startsWith('dm')?readMany('posts.'+t.id):[]),...feedFor(t.id)]:readMany('posts.'+t.id);
+const short=matchMedia('(max-width: 1120px)'),narrow=matchMedia('(max-width: 760px)');
+let current=find(read('last'))||builtins[0]||{id:'general'},isHome=true,side='squad',hiddenSquad=false,activeVoice=null,noteOpen=false,drawer=false,chooseScene;
+const nameOf=p=>p.author===-2?'Asterhall':p.author<0?hub.owner:team[p.author]?.name||'Unknown agent';
+
+const today=()=>new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+const voice=createDictation({onState:voiceDisplay,onWords:addPhrase,notify});
+// The original sticky key stays separate from personal notes and thread drafts.
+const noteEditors={note:thought,personalNote:$('#draftNote')};
+const noteNames={note:'Sticky note',personalNote:'Draft note'};
+let noteKey='note';
+for(const [key,editor] of Object.entries(noteEditors)){
+ editor.value=read(key);
+ editor.oninput=()=>{write(key,editor.value);noteStats()};
+ for(const ev of ['select','keyup','pointerup','selectionchange'])editor.addEventListener(ev,noteStats);
+}
+$('#lang').value=read('lang','auto');
+lighting=Math.min(2,Math.max(0,+read('scene',0)||0));
+function navList(){navProjects()}
+function drawCards(){
+ $('#squad').innerHTML=`<div class="bar"><h2>Squad <span>${String(team.length).padStart(2,'0')}</span></h2>${btn('team','Close squad','close')}</div><div class="privacy">${hub.ready?(hub.jobs.length?hub.jobs.length+' active · Asterhall':'No active runs · Asterhall'):'Reconnecting…'}</div>
+ <div class="cards">${team.map((p,i)=>`<button data-action="profile:${i}" class="resident" style="--t:${p.tint}"><div class="cardSky"><i></i>${avatar(i,true,p.working?'work':p.sprite==='sun'?'read':'idle')}</div><strong>${p.name}</strong><small title="${esc(settingSummary(i))}">${esc(agentSetting(i)?.model||p.engine)}</small><span>${dot(i)}${p.state}</span></button>`).join('')}</div>
+ <div class="resume">${isHome?`<div>Continue conversation</div>${btn('chat',current.title,'message',`<span>${esc(current.title)}</span>${icon('arrow')}`)}`:`<div>Workspace</div>${btn('home','Return to the manor','house','<span>Back to the house</span>'+icon('arrow'))}`}</div>`;
+}
+function chooseView(id,focusMsg=''){
+ filePreview.clear();
+ if(drawer)closeNav();
+ if(modal.open)modal.close();
+ if(activeVoice?.target.startsWith('chat')&&id!==current.id){
+   voice.stop();notify('Finishing dictation in the original draft.');
+ }
+ projectPage=null;$('#projectView').hidden=true;
+ const next=find(id);isHome=!next;
+ if(next){const switched=next!==current||isHome||hub.thread!==next.id;current=next;write('last',current.id);if(switched){hub.thread=next.id;startThread()}}
+ history.replaceState(null,'',isHome?'#home':'#chat/'+current.id);
+ if(short.matches){side=noteOpen?'note':'none';drawer=false}
+ document.title='Asterhall · '+(isHome?'Home':current.title);
+ $('#heading').innerHTML=`${icon(isHome?'house':current.member!=null?'message':'hash')}<b>${isHome?'Home':esc(current.title)}</b><span class="local">${isHome||!current.connected?'Local':current.archived?'Archived':'Asterhall'}</span>`;
+ updateProjectBadge();
+ $('#room').hidden=isHome;$('#home').hidden=!isHome;
+ $('#workFiles').hidden=$('#roomInfo').hidden=isHome||!current.connected;
+ if(isHome)manor.render();
+ else{
+   message.value=read('draft.'+current.id);message.placeholder=`Message ${current.member!=null?current.title:'the team'}…`;
+   drawFeed(focusMsg);drawRouting();resizeInput();
+ }
+ if(activeVoice)voiceDisplay(activeVoice,true);
+ drawAttachments();drawCards();navList();panels();manor.paint();
+ if(focusMsg)requestAnimationFrame(()=>reveal(focusMsg));
+}
+function drawFeed(focus=''){
+ if(current.connected){
+   $('#history').innerHTML=historyMarkup(current,focus);
+   manor.paint();$('#feed').scrollTop=$('#feed').scrollHeight;return
+ }
+ let posts=messages(current),samples=current.sample||[];
+ const intro=current.member!=null?`Your private thread with ${current.title}. Messages stay in this browser.`:samples.length?'A shared home for the team. Where should everyone work and unwind?':'A local conversation. You can collect ideas and test message drafts here.';
+ const markup=(p,items)=>{
+  const i=p.author,q=items.find(m=>m.id===p.quote);
+  return `<article data-post="${esc(p.id)}">${i>=0?avatar(i):'<span class="me">You</span>'}<div><div class="by"><strong>${esc(nameOf(p))}</strong>${i>=0?`<small>${team[i].engine}</small>`:''}<time>${esc(p.at)}</time></div>
+  ${q?`<button class="quoted" data-action="quote:${esc(q.id)}"><b>${icon('back')}${esc(nameOf(q))} · Round 1</b><span>${esc(q.text)}</span></button>`:''}
+  <p>${esc(p.text)}</p></div></article>`;
+ };
+ $('#history').innerHTML=`<section class="brief"><div class="eyebrow">${samples.length?'Planning · Sample thread':current.member!=null?'Direct message':'Conversation'}</div><h1>${esc(current.title)}</h1><p>${esc(intro)}</p></section>
+ ${samples.map(p=>markup(p,samples)).join('')}${posts.length&&samples.length?'<div class="divider">Local messages</div>':''}${posts.map(p=>markup(p,posts)).join('')}`;
+ manor.paint();
+ $('#feed').scrollTop=posts.length?$('#feed').scrollHeight:0;
+}
+function reveal(id){
+ if(current.connected&&!$$('article').some(n=>n.dataset.post===id))drawFeed(id);
+ const el=$$('article').find(n=>n.dataset.post===id);if(!el)return;
+ el.scrollIntoView({block:'center',behavior:paused?'instant':'smooth'});el.classList.add('found');setTimeout(()=>el.classList.remove('found'),2300)
+}
+function resizeInput(){message.style.height='auto';message.style.height=Math.min(154,Math.max(52,message.scrollHeight))+'px';$('#send').disabled=hub.posting||(!message.value.trim()&&!draftFiles().length)||!!activeVoice?.target.startsWith('chat')}
+function updateMessage(){
+ write('draft.'+current.id,message.value);resizeInput()
+}
+function send(){
+ const text=message.value.trim();if((!text&&!draftFiles().length)||activeVoice?.target.startsWith('chat')||isHome)return;
+ if(current.connected)return submitAsterhall(text);
+ const list=messages(current);
+ list.push({id:'p'+now().toString(36),author:-1,at:today(),text});
+ if(!write('posts.'+current.id,JSON.stringify(list)))return;
+ message.value='';updateMessage();drawFeed();message.focus();
+}
+function panels(){
+ if(filePreview.active)side='file';
+ else if(!short.matches)side=noteOpen?'note':hiddenSquad?'none':'squad';
+ const visible=side!=='none';
+ layout.classList.toggle('hideRight',!visible);layout.classList.toggle('mobileNav',drawer);layout.classList.toggle('noteOpen',noteOpen);
+ $('#fileView').hidden=side!=='file';
+ layout.classList.toggle('fileOpen',side==='file');
+ $('#note').hidden=side!=='note';$('#squad').hidden=side!=='squad';
+ $('#right').hidden=!visible;
+ $('#shade').hidden=!(drawer||short.matches&&visible);
+ $('#noteToggle').classList.toggle('selected',side==='note');
+ $('#noteToggle').setAttribute('aria-expanded',String(side==='note'));
+ $('#teamToggle').classList.toggle('selected',side==='squad');
+ $('#teamToggle').setAttribute('aria-expanded',String(side==='squad'));
+ $('#nav').inert=short.matches&&!drawer;
+ $('#center').inert=drawer||short.matches&&visible;
+ if(drawer){$('#right').inert=true}else $('#right').inert=false;
+ manor.paint();
+}
+function closeNav(){drawer=false;panels()}
+function showNote(open=true,focus=true,key=noteKey){
+ filePreview.clear();
+ if(!Object.hasOwn(noteEditors,key))return;
+ if((!open||key!==noteKey)&&activeVoice?.target===noteKey){
+   voice.stop();
+   if(activeVoice?.phase==='error'){notify('Retry or discard the pending recording first.');return}
+ }
+ if(open&&(!noteOpen||key!==noteKey))$('#dest').value=current.archived?defaultChat().id:current.id;
+ if(open&&key!==noteKey){
+   noteKey=key;
+   const personal=key==='personalNote';
+   thought.hidden=personal;
+   noteEditors.personalNote.hidden=!personal;
+   $('#note').classList.toggle('personal',personal);
+   $('#stickyTab').setAttribute('aria-pressed',String(!personal));
+   $('#draftTab').setAttribute('aria-pressed',String(personal));
+   $('#noteHint').textContent=personal?'Just for you. Kept out of chat.':'For your next message. You choose what to add.';
+   $('.noteFooter').hidden=personal;
+   $('#note').scrollTop=0;
+   voiceDisplay(activeVoice,true);
+ }
+ drawer=false;noteOpen=open;side=open?'note':'none';panels();
+ if(open&&focus&&!narrow.matches)noteEditors[noteKey].focus({preventScroll:true});
+ if(!open)$('#noteToggle').focus({preventScroll:true})
+}
+function toggleTeam(force=false){
+ if(filePreview.active){filePreview.clear();force=true}
+ if(noteOpen){showNote(false);if(noteOpen)return;force=true}
+ const enable=force||side!=='squad';drawer=false;
+ side=enable?'squad':'none';hiddenSquad=!enable;panels();
+}
+function noteStats(){
+ const editor=noteEditors[noteKey],l=editor.selectionEnd-editor.selectionStart;
+ $('#count').textContent=l?`${l} selected`:`${editor.value.length.toLocaleString()} characters`;
+ $('#saved').textContent=unsaved.has(noteKey)?'Session only':editor.value?'Saved locally':'Blank note';
+ $('#insert').innerHTML=icon('arrow')+(l?'Insert selection':'Add to message');
+ $('#insert').disabled=noteKey!=='note'||!thought.value.trim()||!!activeVoice;
+ for(const n of ['copy','export','clear'])$('[data-action='+n+']').disabled=!editor.value||n==='clear'&&!!activeVoice;
+}
+function selectedText(editor){
+ return (editor.selectionEnd>editor.selectionStart?editor.value.slice(editor.selectionStart,editor.selectionEnd):editor.value).trim();
+}
+function insert(){
+ if(activeVoice||noteKey!=='note'||!noteOpen)return;
+ const text=selectedText(thought),dest=$('#dest').value;
+ if(!text)return;
+ if(isHome||current.id!==dest)chooseView(dest);
+ const before=message.value;
+ message.value=before+(before&&!before.endsWith('\n')?'\n':'')+text;
+ updateMessage();showNote(false);message.focus();message.selectionStart=message.selectionEnd=message.value.length;message.scrollTop=message.scrollHeight;
+ notify('Added to the message. Your sticky note is unchanged.');
+}
+function recordingMarkup(state){
+ if(!state)return '';
+ if(state.phase==='error')return `<div class="fail"><span>${esc(state.message)}</span>${btn('retry','Retry','','Retry')}${btn('discard','Discard pending audio','','Discard')}</div>`;
+ return `<div class="monitor"><i></i><span></span><div class="level"><b></b></div><time></time></div>
+ <div class="liveWords" dir="auto" role="status" aria-label="Live transcript, subject to revision" aria-atomic="true" hidden></div>`
+}
+function voiceDisplay(s,refresh=false){
+ const old=activeVoice;
+ activeVoice=s;
+ const inNote=s?.target===noteKey,here=s?.target==='chat:'+current.id&&!isHome;
+ const ui=inNote?$('#noteVoice'):here?$('#messageVoice'):null;
+ const redraw=refresh||s?.phase!==old?.phase||s?.target!==old?.target;
+ if(redraw){
+   for(const field of [$('#noteVoice'),$('#messageVoice')])field.innerHTML=field===ui?recordingMarkup(s):'';
+   for(const target of ['note','chat']){
+     const el=$('#'+target+'Mic'),mine=target==='note'?inNote:here;
+     el.classList.toggle('live',mine);
+     el.disabled=!!s&&(!mine||!['recording','starting'].includes(s.phase));
+     el.innerHTML=mine?icon('stop')+({starting:'Cancel',recording:'Stop',stopping:'Stopping…',transcribing:'Transcribing…',error:'Paused'})[s.phase]:icon('mic')+(target==='note'?(noteKey==='personalNote'?'Dictate to draft':'Dictate a thought'):'Dictate');
+   }
+   $('#lang').disabled=!!s;$('#talking').hidden=!s;
+   $('#talking').innerHTML=s?icon('wave')+(s.phase==='error'?'Retry':noteNames[s.target]||'Message'):'';
+   resizeInput();noteStats()
+ }
+ if(!ui||s.phase==='error')return;
+ const words=ui.querySelector('.liveWords');
+ if(redraw||s.preview!==old.preview){
+   words.textContent=s.preview;
+   words.hidden=!s.preview;
+   words.scrollTop=words.scrollHeight;
+ }
+ if(redraw||s.queued!==old.queued||s.loading!==old.loading||!!s.preview!==!!old.preview){
+   const recording=s.queued?'Finishing phrase':s.preview?'Live transcript':s.loading?'Listening · loading model':'Listening';
+   ui.querySelector('.monitor span').textContent=({starting:'Microphone permission',recording,stopping:'Stopping',transcribing:'Finishing transcript'})[s.phase];
+ }
+ if(redraw||s.seconds!==old.seconds)ui.querySelector('time').textContent=Math.floor(s.seconds/60)+':'+String(s.seconds%60).padStart(2,'0');
+ ui.querySelector('.level b').style.transform='scaleX('+s.volume+')';
+}
+function addPhrase(target,words){
+ const isNote=Object.hasOwn(noteEditors,target),id=target.slice(5);
+ const el=isNote?noteEditors[target]:current.id===id&&!isHome?message:null;
+ const key=isNote?target:'draft.'+id;
+ const before=el?el.value:read(key);
+ const gap=before&&!/\s$/.test(before)&&!(/[\u3400-\u9fff]$/.test(before)&&/^[\u3400-\u9fff]/.test(words))?' ':'';
+ const text=before+gap+words;
+ if(el){
+   const start=el.selectionStart,end=el.selectionEnd;
+   el.value=text;
+   if(start!==end||end<before.length)el.setSelectionRange(start,end);else el.scrollTop=el.scrollHeight
+ }
+ write(key,text);
+ if(isNote)noteStats();else if(el)resizeInput();
+}
+function dialog(title,body){
+ modal.innerHTML=`<div class="bar"><h2 id="modalTitle">${title}</h2>${btn('dismiss','Close','close')}</div>${body}`;
+ if(!modal.open)modal.showModal();
+ manor.paint()
+}
+function scenePicker(list,selected,cb){
+ chooseScene=i=>{write('scene',String(i));cb(i)};
+ dialog('House style',list.map((n,i)=>btn('scene:'+i,n,i===selected?'check':i===1?'sun':'moon',n,'rowBtn')).join(''));
+}
+function search(){
+ dialog('Search conversations',`<input type="search" id="query" autocomplete="off" placeholder="Search titles and messages" aria-label="Search titles and messages"><div id="results"></div>`);
+ $('#query').focus();
+ const match=()=>{
+   const q=$('#query').value.toLowerCase().trim();
+   let output='';
+   for(const t of all()){
+     const hit=q&&[...(t.sample||[]),...messages(t)].find(m=>m.text.toLowerCase().includes(q));
+     if(!hit&&!t.title.toLowerCase().includes(q))continue;
+     output+=btn('result:'+t.id+':'+(hit?.id||''),t.title,'message',`<span>${esc(t.title)}${hit?`<small>${esc(hit.text.slice(0,105))}</small>`:''}</span>`,'rowBtn')
+   }
+   $('#results').innerHTML=output||'<p>No conversations found</p>'
+ };
+ $('#query').oninput=match;match()
+}
+function action(command){
+ const [opt,what,extra]=command.split(':'),i=+what;
+ switch(opt){
+ case 'alerts':return showNotifications();
+ case 'toolReview':return reviewTool(what,extra);
+ case 'retryPlan':return retryPlan(what);
+ case 'peerInbox':closeNav();return peerQueue();
+ case 'peerApprove':return decidePeer(what,true);
+ case 'peerDecline':return decidePeer(what,false);
+ case 'roomInfo':return roomInfo();
+ case 'recipients':return pickTargets();
+ case 'localOnly':modal.close();hub.mode='plan';hub.explicit=true;hub.selected=[];return drawRouting();
+ case 'mode':
+   if(!hub.selected.length)return;
+   hub.mode=hub.mode==='plan'?'work':'plan';return drawRouting();
+ case 'earlier':{
+  const feed=$('#feed'),height=feed.scrollHeight,top=feed.scrollTop;hub.limit+=40;drawFeed();feed.scrollTop=top+feed.scrollHeight-height;return
+ }
+ case 'respond':
+   hub.quote=feedFor(current.id).find(m=>m.id===what);drawRouting();message.focus();return;
+ case 'unquote':hub.quote=null;return drawRouting();
+ case 'stopJob':
+   if(hub.jobs.find(j=>j.id===what)?.discussion)
+     return dialog('Stop this discussion?',`<p>Stop the remaining turns in this round and all later rounds. Replies already posted stay here.</p><div class="bottomButtons">${btn('dismiss','Cancel','','Cancel')}${btn('confirmStop:'+what,'Stop discussion','','Stop discussion','danger')}</div>`);
+   return dialog('Stop this Asterhall run?',`<p>Solo edits already saved will remain. Stopping an agent during parallel work holds team changes for review.</p><div class="bottomButtons">${btn('dismiss','Cancel','','Cancel')}${btn('confirmStop:'+what,'Stop run','','Stop run','danger')}</div>`);
+ case 'confirmStop':modal.close();return api('stop',{id:what}).catch(err=>notify(err.message));
+ case 'home':return chooseView('home');
+ case 'chat':return chooseView(current.id);
+ case 'thread':case 'result':if(short.matches&&side!=='none')showNote(false);return chooseView(what,extra);
+ case 'squad':return toggleTeam(true);
+ case 'team':return toggleTeam();
+ case 'profile':return showAgent(i);
+ case 'workFiles':return filePreview.files(what||'');
+ case 'continueWork':return continueWork(what);
+ case 'reviewGit':return reviewGitPush(what);
+ case 'reviewRun':return reviewChanges(what);
+ case 'diff':return compareChange(what,Number(extra));
+ case 'find':if(noteOpen)showNote(false);side='none';chooseView('home');return manor.locate(i);
+ case 'scene':modal.close();return chooseScene(i);
+ case 'nav':
+   if(short.matches){
+    filePreview.clear();
+    if(noteOpen){showNote(false);if(noteOpen)return}
+    side='none';drawer=!drawer;panels();(drawer?$('#nav [data-action=nav]'):$('#menu')).focus()
+   }else{
+    layout.classList.toggle('folded');write('fold',layout.classList.contains('folded')?'1':'0')
+   }return;
+ case 'closePanels':if(drawer)return closeNav();if(filePreview.active)return filePreview.close();if(noteOpen)return showNote(false);side='none';panels();return;
+ case 'dismiss':return modal.close();
+ case 'projects':return openProject();
+ case 'project':return openProject(what);
+ case 'projectEdit':return editProject(what);
+ case 'new':return conversationForm(activeProject()?.id);
+ case 'newIn':return conversationForm(what);
+ case 'newDM':return conversationForm(activeProject()?.id,i);
+ case 'threadGuide':return conversationForm(current.project,current.member,current,true);
+ case 'moveChat':return conversationForm(current.project,current.member,current);
+ case 'search':closeNav();return search();
+ case 'about':return dialog('Local workspace',`<p>Asterhall uses independent workspace folders and any existing project folders you explicitly link. ${hub.stats.files} files · ${hub.stats.reviews} reviews · ${hub.stats.tasks} assignments. Message history is stored on this PC. Both notes are saved in this browser. Use Sticky note for messages and Draft note for personal thoughts.</p><p>Dictation runs locally with Whisper small. The live words can change as you speak. Pause or stop to add the finished text to your note or message. Audio stays in memory. The first recording can take a few seconds to process.</p><div class="keyRows"><p>Toggle notes <kbd>Alt N</kbd></p><p>Open draft note <kbd>Alt Shift N</kbd></p><p>Search <kbd>Ctrl K</kbd></p><p>New line in a message <kbd>Shift Enter</kbd></p><p>Save or review a message <kbd>Enter</kbd></p></div>`);
+ case 'note':return showNote(filePreview.active||!noteOpen);
+ case 'pickNote':return showNote(true,true,what);
+ case 'paste':return showNote(true,true,'note');
+ case 'closeNote':return showNote(false);
+ case 'wide':{
+   const wide=layout.classList.toggle('wide');
+   const b=$('[data-action=wide]');b.innerHTML=icon(wide?'restore':'expand');b.title=wide?'Restore width':'Expand note';b.setAttribute('aria-label',b.title);return;
+ }
+ case 'copy':{
+   const msg=selectedText(noteEditors[noteKey]);
+   if(navigator.clipboard)navigator.clipboard.writeText(msg).then(()=>notify('Copied to clipboard.'),()=>notify('Select the text and press Ctrl+C to copy.'));
+   else notify('Select the text and press Ctrl+C to copy.');return;
+ }
+ case 'export':{
+   const a=document.createElement('a'),url=URL.createObjectURL(new Blob([noteEditors[noteKey].value],{type:'text/plain;charset=utf-8'}));
+   a.href=url;a.download=(noteKey==='personalNote'?'Asterhall-draft-note-':'Asterhall-sticky-note-')+new Date().toISOString().slice(0,10)+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);return;
+ }
+ case 'clear':{
+   const label=noteNames[noteKey].toLowerCase();
+   const detail=noteKey==='personalNote'?'Your sticky note and messages will stay unchanged.':'Your personal draft and messages will stay unchanged.';
+   return dialog(`Clear the ${label}?`,`<p>${detail}</p><div class="bottomButtons">${btn('dismiss','Cancel','','Cancel')}${btn('clearConfirmed:'+noteKey,'Clear '+label,'','Clear note','danger')}</div>`);
+ }
+ case 'clearConfirmed':{
+   modal.close();
+   if(what!==noteKey||activeVoice)return;
+   const editor=noteEditors[what];
+   editor.value='';write(what,'');noteStats();editor.focus();return;
+ }
+ case 'insert':return insert();
+ case 'noteMic':return voice.start(noteKey,$('#lang').value);
+ case 'chatMic':return voice.start('chat:'+current.id,$('#lang').value);
+ case 'retry':return voice.retry();
+ case 'recording':if(!activeVoice)return;if(Object.hasOwn(noteEditors,activeVoice.target))showNote(true,true,activeVoice.target);else{showNote(false);chooseView(activeVoice.target.slice(5))}return;
+ case 'discard':return dialog('Discard unsent audio?',`<p>Words already transcribed will stay in the draft.</p><div class="bottomButtons">${btn('dismiss','Cancel','','Cancel')}${btn('drop','Discard recording','','Discard audio','danger')}</div>`);
+ case 'drop':modal.close();voice.discard();return;
+ case 'mention':return dialog('Insert a name',team.map((p,i)=>btn('name:'+i,p.name,'',avatar(i)+esc(p.name),'rowBtn')).join(''));
+ case 'name':modal.close();if(current.connected&&current.member==null&&teamFor(current).includes(i)&&!hub.selected.includes(i)){updateSelection([...hub.selected,i]);drawRouting()}message.setRangeText('@'+team[i].name+' ',message.selectionStart,message.selectionEnd,'end');updateMessage();message.focus();return;
+ case 'quote':return reveal(what);
+ case 'send':return send();
+ }
+}
+document.addEventListener('click',e=>{
+ const el=e.target.closest('[data-action]');
+ if(el&&!el.disabled)action(el.dataset.action);
+ if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}
+});
+document.addEventListener('keydown',e=>{
+ if(e.isComposing||modal.open)return;
+ if(e.altKey&&e.code==='KeyN'){e.preventDefault();if(e.shiftKey)showNote(true,true,'personalNote');else action('note')}
+ if((e.ctrlKey||e.metaKey)&&e.code==='KeyK'){e.preventDefault();search()}
+ if(e.key==='Escape'&&!$('#home').classList.contains('expanded')){if(filePreview.active)filePreview.close();else if(noteOpen)showNote(false);else if(short.matches)action('closePanels')}
+});
+message.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&!e.shiftKey&&(!narrow.matches||e.ctrlKey||e.metaKey)){e.preventDefault();send()}});
+message.oninput=updateMessage;
+$('#lang').onchange=()=>write('lang',$('#lang').value);
+window.addEventListener('storage',e=>{
+ if(e.storageArea!==localStorage||typeof e.newValue!=='string')return;
+ for(const [key,editor] of Object.entries(noteEditors)){
+   if(e.key!==storePrefix+key||unsaved.has(key)||editor.value===e.newValue)continue;
+   editor.value=e.newValue;
+   if(key===noteKey){
+     if(modal.querySelector('[data-action^="clearConfirmed:"]'))modal.close();
+     noteStats();notify(noteNames[key]+' updated from another tab.');
+   }
+ }
+});
+short.addEventListener('change',()=>{drawer=false;if(short.matches&&!noteOpen)side='none';panels()});
+window.addEventListener('beforeunload',e=>{if(voice.active()||unsaved.size||attachmentDrafts.size){e.preventDefault();e.returnValue=''}});
+function route(){
+ const hash=location.hash.slice(1);
+ if(hash==='projects')return openProject();
+ if(hash.startsWith('project/'))return openProject(hash.slice(8));
+ if(hash==='note'||hash==='draft'){chooseView(current.id);showNote(true,false,hash==='draft'?'personalNote':'note')}
+ else if(hash.startsWith('chat/'))chooseView(hash.slice(5));
+ else chooseView('home');
+}
+window.onhashchange=route;
+layout.classList.toggle('folded',read('fold')==='1');
+bindAttachments();noteStats();bootAsterhall();

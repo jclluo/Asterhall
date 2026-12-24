@@ -1,0 +1,4 @@
+interface:
+  display_name: "Asterhall Peer"
+  short_description: "Ask another Asterhall agent and collect a reply"
+  default_prompt: "Use $asterhall-peer to ask a teammate for a review in a dedicated Asterhall chat."

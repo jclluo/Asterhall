@@ -1,0 +1,13 @@
+{
+  "owner": "You",
+  "bots": [
+    {
+      "id": "codex",
+      "name": "Builder",
+      "role": "Implementation",
+      "provider": "codex",
+      "sprite": "bot",
+      "tint": "#b9a1ff"
+    }
+  ]
+}
