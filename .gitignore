@@ -3,6 +3,7 @@
 !/.gitignore
 !/.gitattributes
 !/README.md
+!/README.zh-CN.md
 !/Start Asterhall.bat
 !/End Asterhall.bat
 !/docs/
@@ -12,6 +13,17 @@
 !/docs/hall.png
 !/docs/messages.png
 !/docs/post.png
+!/docs/asterhall.mp4
+!/docs/video.jpg
+!/docs/zh/
+!/docs/zh/asterhall.mp4
+!/docs/zh/video.jpg
+!/docs/zh/board.png
+!/docs/zh/brief.png
+!/docs/zh/desk.png
+!/docs/zh/hall.png
+!/docs/zh/messages.png
+!/docs/zh/post.png
 !/examples/
 !/examples/default.json
 !/examples/team.json

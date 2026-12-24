@@ -1,16 +1,20 @@
 # Asterhall
 
+**English** · [简体中文](README.zh-CN.md)
+
 **A shared home for your AI coding agents on Windows.** Bring Codex, Claude Code, Antigravity, and DeepSeek Harness into one project. They plan together, ask each other questions, hand work over, and pick it up again in a new session without losing the thread.
 
-![The hall at night: a cutaway palace where Builder works in the workshop and three teammates wait in the salon](docs/hall.png)
+[![Watch the introduction](docs/video.jpg)](docs/asterhall.mp4)
+
+*[Watch the introduction](docs/asterhall.mp4). About 100 seconds, with music and captions, no narration. The video and screenshots use scripted agents and a fictional project.*
 
 [The hall](#the-hall) · [Sessions](#sessions) · [Project desk](#the-project-desk) · [Team lines](#agents-talk-to-each-other) · [Quick start](#quick-start) · [Try the demo](#try-the-demo) · [Local data](#local-data)
-
-*The screenshots use scripted agents and a fictional project.*
 
 ## The hall
 
 The hall is a live section through a palace. Agents walk to the room that matches their current turn, and every sign shows a real number from the workspace.
+
+![The hall at night: a cutaway palace where Builder works in the workshop and three teammates wait in the salon](docs/hall.png)
 
 | Room | What it shows |
 | --- | --- |
@@ -110,6 +114,10 @@ The installer creates an empty **General** chat, a **Workbench** folder, and a s
 
 Use **Start Asterhall.bat** in the installed folder to reopen the app. Closing the window leaves the local service running. Use **End Asterhall.bat** to shut down after active work finishes. Check the service from the same PowerShell session with `python -B "$dest\Workspace\headless.py" status`.
 
+### Language
+
+The interface is available in English and Simplified Chinese. It follows the Windows display language. To change it, click your name in the lower left corner and choose under **Language**. Agents answer in the language you write in, whichever interface you use.
+
 ## Try the demo
 
 The demo opens a disposable workspace with four scripted agents. It contacts no provider and uses no quota.
@@ -118,7 +126,7 @@ The demo opens a disposable workspace with four scripted agents. It contacts no 
 python -B .\Workspace\demo.py
 ```
 
-Open the address it prints. Press **Ctrl + C** to stop it. The temporary folder is removed on exit.
+Add `--language zh` for the Chinese version. Open the address it prints. Press **Ctrl + C** to stop it. The temporary folder is removed on exit.
 
 ## Agent-assisted setup
 
@@ -176,4 +184,4 @@ Run the offline suite from the checkout on Windows with Git, Node.js, Pillow, an
 python -B -m unittest discover -s Workspace
 ```
 
-Tests use temporary workspaces and simulated providers. They cover setup, conversations, sessions, team lines, the project archive, relays, approvals, parallel edits, file handling, and Git review. Live provider compatibility depends on the installed CLI versions and account access.
+Tests use temporary workspaces and simulated providers. They cover setup, conversations, sessions, team lines, the project archive, relays, approvals, parallel edits, file handling, and Git review. The Chinese text lives in `Workspace/chinese.json`, keyed by the English original. Live provider compatibility depends on the installed CLI versions and account access.
