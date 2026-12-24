@@ -1,6 +1,7 @@
 """Offline installation and dictation tests."""
 import json
 from pathlib import Path
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -36,6 +37,19 @@ class Setup(unittest.TestCase):
             self.assertIsNone(profiles.portrait('../portraits/codex'))
             file.write_bytes(header + (4096).to_bytes(4, 'big') * 2)
             self.assertIsNone(profiles.portrait('codex'))
+
+    def test_page_load_burst_is_queued(self):
+        """A browser opens many connections at once. None may be refused while the server is busy."""
+        server = asterhall.Server(('127.0.0.1', 0), asterhall.Workspace)
+        waiting = []
+        try:
+            for _ in range(40):
+                waiting.append(socket.create_connection(server.server_address, timeout=5))
+            self.assertEqual(len(waiting), 40)
+        finally:
+            for connection in waiting:
+                connection.close()
+            server.server_close()
 
     def test_voice(self):
         pcm=b'\x04\x01'*8000

@@ -121,7 +121,7 @@ function deskTasks(p,d){
  }).join('')}</div>`
 }
 function deskRecords(p,d){
- const kinds=[['all',say('All')],[say('decision'),say('Decisions')],[say('fact'),say('Facts')],['handoff',say('Handoffs')]];
+ const kinds=[['all',say('All')],['decision',say('Decisions')],['fact',say('Facts')],['handoff',say('Handoffs')]];
  const rows=[...d.records.filter(r=>r.kind!=='task').map(r=>({kind:r.kind,at:r.updated,text:r.ref+' '+r.title+' '+r.body,html:
    `<button class="recordRow ${r.status==='retired'?'old':''}" data-action="record:${p.id}:${r.id}">${deskPrefix(r.ref)}<span>${esc(r.title)}${r.body?`<small>${esc(r.body)}</small>`:''}</span><em data-status="${r.status}">${statusNames[r.status]}</em></button>`})),
   ...d.handoffs.map(h=>({kind:'handoff',at:h.created,text:h.title+' '+h.body,html:handoffCard(h)}))].sort((a,b)=>b.at-a.at);

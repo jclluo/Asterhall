@@ -128,7 +128,7 @@ const palace=(()=>{
   box(528,370,544,10,cut);box(528,370,544,1.8,trim);
 
   // Section cut: the dark frame every room sits in
-  for(const r of Object.values(rooms))if(r.name!=='Observatory')box(r.x-9,r.y-9,r.w+18,r.h+18,cut);
+  for(const [key,r] of Object.entries(rooms))if(key!=='observatory')box(r.x-9,r.y-9,r.w+18,r.h+18,cut);
   oval(800,236,194,152,cut);box(604,228,392,152,cut);
 
   // --- Rooms
@@ -319,7 +319,7 @@ const palace=(()=>{
    haze(x,500,34,90,k.glow+'2c');haze(x,720,34,90,k.glow+'2c');
   }
   // Slabs with a brass edge
-  for(const r of Object.values(rooms))if(r.name!=='Observatory'){box(r.x-9,r.floor,r.w+18,18,cut);box(r.x-9,r.floor,r.w+18,1.8,trim);round(r.x,r.y,r.w,r.h,1,null,'#ffe2a838',1.2)}
+  for(const [key,r] of Object.entries(rooms))if(key!=='observatory'){box(r.x-9,r.floor,r.w+18,18,cut);box(r.x-9,r.floor,r.w+18,1.8,trim);round(r.x,r.y,r.w,r.h,1,null,'#ffe2a838',1.2)}
   box(600,362,400,18,cut);box(600,362,400,1.8,trim);
 
   // --- Terrace and water

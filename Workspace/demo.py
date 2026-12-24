@@ -192,7 +192,7 @@ def serve(port, static, chosen):
     asterhall.ROOT = static
     alerts.start = lambda *args: None          # The inbox works, Windows shows nothing.
     alerts.inbox = alerts.Inbox(collab.DATA, port)
-    server = asterhall.ThreadingHTTPServer((asterhall.HOST, port), asterhall.Workspace)
+    server = asterhall.Server((asterhall.HOST, port), asterhall.Workspace)
     collab.start()
     with collab.database() as db:
         fresh = not collab.projects.catalog(db)

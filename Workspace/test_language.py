@@ -48,6 +48,12 @@ class Language(unittest.TestCase):
             for quoted in re.findall(r"say\('([^']+)'", (HERE / name).read_text('utf8')):
                 self.assertIn(quoted, words, name)
 
+    def test_lookup_ids_stay_in_english(self):
+        # Labels are translated. The ids and values that code compares are not.
+        for path in HERE.glob('*.js'):
+            text = path.read_text('utf8')
+            self.assertNotRegex(text, r"\[say\('[a-z]|[=!]==?say\(|say\([^)]*\)[=!]==|value=\"\$\{say", path.name)
+
     def test_choice_is_kept_and_checked(self):
         self.assertEqual(language.choice(), 'auto')
         language.choose('zh')
@@ -89,6 +95,13 @@ class Language(unittest.TestCase):
     def test_english_is_returned_unchanged(self):
         result = self.run_js("return [say`<b>Retry ${1}</b>`,say('Working'),count(1,'open task'),count(2,'open task'),locale===undefined]", 'en')
         self.assertEqual(result, ['<b>Retry 1</b>', 'Working', '1 open task', '2 open tasks', True])
+
+    def test_code_does_not_compare_translated_names(self):
+        """Room and theme names change with the language, so code must compare their keys."""
+        phrases = json.loads((HERE / 'chinese.json').read_text(encoding='utf8'))
+        for file in HERE.glob('*.js'):
+            for name in re.findall(r"""\.name\s*[!=]==?\s*['"]([^'"]+)""", file.read_text(encoding='utf8')):
+                self.assertNotIn(name, phrases, f'{file.name} compares the displayed name {name}')
 
 
 if __name__ == '__main__':

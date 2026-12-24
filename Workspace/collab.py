@@ -62,6 +62,7 @@ def add(db,thread,p):
 def start():
     if not DATABASE.is_file():raise RuntimeError('Run setup_asterhall.py install first.')
     (PROJECTS/'Workbench').mkdir(parents=True,exist_ok=True)
+    language.load(DATA)
     with database(True) as db:
         roster.initialize(db)
         preferences.setup(db)

@@ -138,6 +138,11 @@ def transcribe(pcm, language, preview=False):
         last_used = time.monotonic()
         inference.release()
 
+class Server(ThreadingHTTPServer):
+    # One page opens many connections at once. The default queue of five refuses some of them on a busy PC.
+    request_queue_size = 128
+
+
 class Workspace(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass  # No per-request logs or transcript logging.
@@ -341,7 +346,7 @@ def main():
     parser.add_argument("--open", action="store_true")
     args = parser.parse_args()
     try:
-        server = ThreadingHTTPServer((HOST, args.port), Workspace)
+        server = Server((HOST, args.port), Workspace)
     except OSError:
         with HTTPConnectionContext(HOST, args.port, timeout=2) as conn:
             conn.request("GET", "/api/status")
