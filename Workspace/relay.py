@@ -3,6 +3,7 @@ import json
 import sqlite3
 
 import mail
+import withdrawn
 
 STEPS = 6
 
@@ -150,7 +151,7 @@ def close(c, jobs, left, reason, done):
                     if open_asks:
                         text += f" {open_asks} open {'question waits' if open_asks == 1 else 'questions wait'} on the project desk."
                 c.add(db, jobs[0].thread, dict(author=-2, quote=jobs[0].request, tag='Relay', text=text))
-                if c.alerts.inbox:
+                if c.alerts.inbox and not withdrawn.hidden(db, jobs[0].request):
                     c.alerts.finished(db, jobs[-1], c.NAMES)
         except sqlite3.Error:
             pass

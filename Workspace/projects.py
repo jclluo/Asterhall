@@ -8,6 +8,8 @@ import sys
 import uuid
 import archive
 import mail
+import persist
+import withdrawn
 import preferences
 import discussion
 import profiles
@@ -28,6 +30,8 @@ def setup(db,projects):
     archive.setup(db)
     mail.setup(db)
     sessions.setup(db)
+    persist.setup(db)
+    withdrawn.setup(db)
     # Existing reviews must remain anchored to their original project even after a move.
     db.execute("""insert or ignore into asterhall_job_roots select distinct j.post,t.project
         from jobs j join threads t on j.thread=t.id where j.post is not null and j.mode='work'""")

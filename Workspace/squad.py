@@ -22,6 +22,8 @@ def _free(c, db, slot):
     name = profiles.NAMES[slot]
     if any(j.agent == slot for j in c.RUNNING.values()):
         raise ValueError(f'{name} is working. Wait for the run to finish or stop it first.')
+    if any(slot in (r.view['commander'], r.view['worker']) for r in c.persist.ACTIVE.values()):
+        raise ValueError(f'{name} is part of a persistent run. Wait for it to finish or stop it first.')
     if db.execute("select 1 from asterhall_peers where ? in (sender,recipient) and stage in ('pending','running')", (slot,)).fetchone():
         raise ValueError(f'{name} has an open peer request. Settle it first.')
     for project in projects.catalog(db):

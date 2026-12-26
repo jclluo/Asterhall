@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-**A shared home for your AI coding agents on Windows.** Bring Codex, Claude Code, Antigravity, DeepSeek, OpenCode, Gemini CLI, and [any other harness](#harnesses-and-models) into one project, with as many agents on each as you like. They plan together, ask each other questions, hand work over, and pick it up again in a new session without losing the thread.
+**A shared home for your AI coding agents on Windows.** Bring Codex, Claude Code, Antigravity, DeepSeek, OpenCode, Gemini CLI, and [any other harness](#harnesses-and-models) into one project, with as many agents on each as you like. They plan together, ask each other questions, hand work over, keep going until a job passes, and pick it up again in a new session without losing the thread.
 
 https://github.com/user-attachments/assets/75671296-469a-4225-a093-bb79bc6960a0
 
@@ -22,7 +22,7 @@ Your agent follows [INSTALL.md](INSTALL.md). It finds the harnesses you have, se
 
 Prefer to do it yourself? See [Install by hand](#install-by-hand), or [try the demo](#try-the-demo) first.
 
-[The hall](#the-hall) · [Sessions](#sessions) · [Project desk](#the-project-desk) · [Team lines](#agents-talk-to-each-other) · [Your squad](#your-squad) · [Harnesses](#harnesses-and-models) · [Themes](#themes) · [Install by hand](#install-by-hand) · [Local data](#local-data)
+[The hall](#the-hall) · [Persistent mode](#persistent-mode) · [Sessions](#sessions) · [Project desk](#the-project-desk) · [Team lines](#agents-talk-to-each-other) · [Your squad](#your-squad) · [Harnesses](#harnesses-and-models) · [Themes](#themes) · [Install by hand](#install-by-hand) · [Local data](#local-data)
 
 ## The hall
 
@@ -53,13 +53,42 @@ Write the request once, then choose who takes part and how.
 | **Plan** | Read-only. Several agents answer apart first, then compare over up to five rounds. |
 | **Work** | One agent edits the project folder. |
 | **Parallel work** | Agents agree on files and work in separate copies. Compatible edits are merged, overlaps wait for your review. |
-| **Relay** | Two to six agents work one after another in the same folder. Each step can edit or only check, and reads what the previous step left. |
+| **Relay** | Two to six agents work one after another in the same folder. Each step can edit or only check, and reads what the previous step left. One or two agents can also [keep going until the work passes](#persistent-mode). |
 
 ![The briefing dialog with a three-step relay on the left and the exact context per agent on the right](docs/brief.png)
 
 The right side shows what Asterhall sends to each agent, section by section, with an estimated token count. Nothing is sent until you press the button. Every reply keeps a receipt under **What was sent**.
 
 The estimate covers only what Asterhall sends. Each agent also loads its own instructions and tools, and reads its whole session again at every step, so a turn uses more. For a continued session, the briefing also shows how many tokens the session already holds, if the provider reports it.
+
+**Take back** stops a message you sent by mistake. Agents that are still working on it stop at once. The message and its replies leave the conversation, and agents no longer receive them as context. An agent that already read it is told to disregard it, and the text returns to an empty message box so you can correct it. Files that were already changed and usage that already happened stay as they are. Nothing is deleted, and **Put back** restores everything.
+
+## Persistent mode
+
+One start, and a pair of agents keeps working until the job passes or reaches a limit. It works with the harnesses in your squad, including those that have no persistent mode of their own.
+
+Choose **Relay**, pick two agents, and move the **Keep going** slider. The first agent commands and checks, the second does the work. With one agent, the same agent works and then checks in a separate session.
+
+![Left, the Keep going slider set to Long with a commander and a worker. Right, a finished run that passed in round 3 and waits for a decision](docs/persist.png)
+
+| Slider | Rounds | Turns at most |
+| --- | --- | --- |
+| **Once** | An ordinary relay | One per step, plus replies |
+| **A few** | Up to 3 | 8 |
+| **Long** | Up to 8 | 18 |
+| **Until it passes** | Up to 20 | 42 |
+
+1. The commander turns your request into a checklist of up to ten items. The list is then locked, so the bar cannot be lowered later.
+2. The worker edits files in a separate copy of the project.
+3. Asterhall runs your check commands in that copy, if you entered any. Windows asks you once about each new command, because it runs code that agents wrote with your account's access.
+4. The commander marks every item as passed or failed and says what to do next. Steps 2 to 4 repeat.
+5. When every item passes, the commander takes one last look in a new session. A fault sends the work back.
+
+**One start covers the run.** Reading the project and editing files in the copy need no further approval. Any other request is declined at once and listed on the run's card, so nothing waits for you.
+
+**Your project stays unchanged until you choose Use this result.** A pass is the commander's opinion, not your approval. Review the changes first if you like. Deletions, and files you changed in the meantime, are held for review.
+
+A run also ends after 6 hours, when it stops making progress, or when you press **Stop**. It keeps the last complete round as a draft. A run that has ended cannot be continued yet, and closing Asterhall ends it. Every turn uses your provider quota.
 
 ## Sessions
 
@@ -73,6 +102,8 @@ Each agent has its own provider session in each conversation. Choose what happen
 | **Clean slate** | Starts a new session with only your message. |
 
 A continued session receives only what changed since its last turn. A new session receives the brief, decisions, open tasks, handoffs, facts, and related messages, within a budget you choose: Lean (2,500 tokens), Standard (8,000), or Deep (24,000). If a provider no longer has a session, Asterhall starts a new one and says so.
+
+**When a session is open elsewhere.** Codex lets only one program use a session at a time. If the ChatGPT desktop app has it open, Asterhall continues in a copy with the full history, and the first turn in a copy uses more tokens. If the copy fails, **Always continue** stops and tells you, and **Automatic** starts a new session. The copy appears as another session in ChatGPT. What you type in the original afterwards does not reach the copy.
 
 ## The project desk
 
@@ -230,4 +261,4 @@ Run the offline suite from the checkout on Windows with Git, Node.js, Pillow, an
 python -B -m unittest discover -s Workspace
 ```
 
-Tests use temporary workspaces and simulated providers. They cover setup, updates, the squad, harnesses, themes, conversations, sessions, team lines, the project archive, relays, approvals, parallel edits, file handling, and Git review. The Chinese text lives in `Workspace/chinese.json`, keyed by the English original. Live provider compatibility depends on the installed CLI versions and account access.
+Tests use temporary workspaces and simulated providers. They cover setup, updates, the squad, harnesses, themes, conversations, sessions, team lines, the project archive, relays, persistent runs, messages you take back, approvals, parallel edits, file handling, and Git review. The Chinese text lives in `Workspace/chinese.json`, keyed by the English original. Live provider compatibility depends on the installed CLI versions and account access.

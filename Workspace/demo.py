@@ -4,6 +4,7 @@ python demo.py [--port 41990] [--folder PATH] [--language zh]
 """
 import argparse
 import itertools
+import json
 from pathlib import Path
 import random
 import shutil
@@ -12,6 +13,7 @@ import sys
 import tempfile
 import threading
 import time
+import uuid
 
 HERE = Path(__file__).resolve().parent
 TITLE = 'Moonlit Ferry'
@@ -78,6 +80,21 @@ SHARES = ('the queue and the gate', 'captions and radio lines', 'save and restor
 SHARE = 'I will take {0} and leave the other files alone.'
 CHECKED = 'I checked this against the current build.'
 
+# A persistent run: which items fail after each round, and what the two roles say.
+LOOP = dict(
+    items=['Every passenger carries a lantern that dims while they wait', 'The gate closes one beat before the ferry leaves',
+           'Boarding works with the keyboard alone', 'The lantern cue is described in captions.json'],
+    start='Begin with the lantern in `queue.js`. One number per passenger is enough. Leave the gate alone until the lantern works.',
+    reports=['Each passenger now has a lantern that dims with waiting time. The gate uses the shared clock.',
+             'The gate closes one beat early, and Space boards the next passenger. I left the captions for last.',
+             'Added the lantern caption and checked all four items once more.'],
+    failed=[{2: 'The gate and the ferry move on the same beat in ferry.js', 3: 'Only a click boards a passenger', 4: 'No entry for the lantern'},
+            {4: 'captions.json still has no entry for the lantern'}, {}],
+    seen='Confirmed in the current files',
+    advice=['Fix the gate first, because the keyboard step depends on it. Then bind Space to boarding.',
+            'Only the caption is missing. Name the event, not the sound.', 'All four items hold.'],
+    last='I read the four files from the start. The result does what was asked.')
+
 # Small files behind the names that the scripted replies cite.
 FILES = {
     'README.md': '# Moonlit Ferry\n\nA browser game about running a night ferry between four docks.\n\nOpen `index.html`. There is no build step.\n',
@@ -109,7 +126,28 @@ class Script:
         fill = lambda text: text if '{' not in text else text.format(*[names[i % len(names)] for i in range(4)])
         return '\n\n'.join(fill(t) if t.startswith('::') else t for t in items)
 
+    def persist(self, job):
+        """Play both roles of a persistent run. Real files change in its separate copy."""
+        info, step = job.extra['persist'], min(job.extra['persist']['round'], len(LOOP['reports'])) - 1
+        if info['role'] == 'worker':
+            queue, line = Path(job.tree) / 'queue.js', f'// Lantern pass {step + 1}\n'
+            again = line in queue.read_text('utf8')
+            with queue.open('a', encoding='utf8') as f:
+                f.write(line)
+            if step == 1 and not again:
+                # Some harnesses end the turn when a request is declined. The run goes on with the saved files.
+                job.permissions.open(dict(id=str(uuid.uuid4()), tool='Bash', details=json.dumps(dict(command='npm install lantern-kit'))))
+                return ''
+            return LOOP['reports'][step]
+        if not info['round']:
+            return '\n'.join('::check | ' + x for x in LOOP['items']) + '\n\n' + LOOP['start']
+        failed = LOOP['failed'][step]
+        return '\n'.join(f"::{'fail' if n in failed else 'pass'} #C{n} | {failed.get(n, LOOP['seen'])}" for n in range(1, len(LOOP['items']) + 1)) + \
+            '\n\n' + (LOOP['last'] if job.loop == 'Last look' else LOOP['advice'][step])
+
     def reply(self, job, work):
+        if job.loop:
+            return self.persist(job)
         asks = (job.inbox or {}).get('asks', [])
         if asks and job.wave:
             return CHECKED + '\n\n' + '\n'.join(
@@ -123,7 +161,7 @@ class Script:
 
     def attempt(self, job, prompt, work, flags):
         seat = job.session
-        job.phase = 'Working' if work else 'Coordinating' if job.parallel else 'Planning'
+        job.phase = job.loop or ('Working' if work else 'Coordinating' if job.parallel else 'Planning')
         if job.maximum > 1:
             job.phase = f'Plan · {job.turn}/{job.maximum}'
         if seat:
@@ -133,7 +171,8 @@ class Script:
             seat.fill(before + self.random.randint(9000, 26000), 200000)
         if not self.quick and job.cancel.wait(self.random.uniform(7, 14) if not job.wave else self.random.uniform(5, 8)):
             return '', 'Run stopped or timed out. Check any unfinished work in the project copy.'
-        return self.reply(job, work), ''
+        text = self.reply(job, work)
+        return text, '' if text else 'The agent ended this turn without a complete answer.'
 
 
 def wait(collab):
@@ -188,6 +227,7 @@ def serve(port, static, chosen):
     import discovery
     import harnesses
     import language
+    import persist
     import sessions
     import squad
     import work_tools
@@ -208,6 +248,8 @@ def serve(port, static, chosen):
                                           **OFFERS.get(harnesses.KEYS[p], {}))
     work_tools.codex_models = lambda *args: []
     squad.consent = lambda name, command: True
+    persist.consent = lambda title, commands: True
+    persist.execute = lambda command, folder, log, cancel: (not cancel.wait(2), 'Exit code 0.')
     asterhall.ROOT = static
     alerts.start = lambda *args: None          # The inbox works, Windows shows nothing.
     alerts.inbox = alerts.Inbox(collab.DATA, port)
@@ -231,7 +273,6 @@ def main():
     args = parser.parse_args()
     if args.serve:
         return serve(args.port, args.serve, args.language)
-    import json
     import setup_asterhall
     root = Path(tempfile.mkdtemp(prefix='asterhall-demo-'))
     target = args.folder or root / 'Asterhall'

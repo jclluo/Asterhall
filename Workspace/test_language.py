@@ -44,7 +44,7 @@ class Language(unittest.TestCase):
                 continue
             for quoted in re.findall(r"\bsay\('((?:[^'\\]|\\.)*)'\)", path.read_text('utf8')):
                 self.assertIn(' '.join(quoted.split()), words, path.name)
-        for name in ('alerts.py', 'tray.py', 'git_review.py', 'squad.py'):
+        for name in ('alerts.py', 'tray.py', 'git_review.py', 'squad.py', 'persist.py'):
             for quoted in re.findall(r"say\('([^']+)'", (HERE / name).read_text('utf8')):
                 self.assertIn(quoted.replace('\\n', '\n'), words, name)
 

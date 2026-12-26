@@ -5,6 +5,7 @@ import uuid
 import archive
 import signals
 import themes
+import withdrawn
 from profiles import SLOTS
 
 now = lambda: int(time.time() * 1000)
@@ -56,7 +57,7 @@ def close(db, row):
 
 def inbox(db, project, agent, thread):
     """Open questions for this agent, answers coming back, and unread heads-ups from this conversation."""
-    rows = [dict(r) for r in db.execute("""select * from asterhall_mail where project=? and
+    rows = [dict(r) for r in db.execute(f"""select * from asterhall_mail where project=? and {withdrawn.kept('post')} and
         ((recipient=? and stage='open') or (recipient=? and kind='tell' and delivered=0 and thread=?)
          or (sender=? and stage='answered' and returned=0)) order by created, number""",
                                       (project, agent, agent, thread, agent))]
@@ -102,9 +103,9 @@ def waves(db, request):
 
 def overview(db):
     """Everything still open, plus recent traffic for the hall and message cards."""
-    return [dict(r) for r in db.execute("""select id,project,thread,number,kind,sender,recipient,body,post,stage,answer,
-        answered_by,answer_post,delivered,created,settled from asterhall_mail where stage='open' or id in
-        (select id from asterhall_mail order by created desc limit 80) order by created""")]
+    return [dict(r) for r in db.execute(f"""select id,project,thread,number,kind,sender,recipient,body,post,stage,answer,
+        answered_by,answer_post,delivered,created,settled from asterhall_mail where {withdrawn.kept('post')} and (stage='open' or id in
+        (select id from asterhall_mail order by created desc limit 80)) order by created""")]
 
 
 def file(db, items, *, project, thread, agent, post, request, team):

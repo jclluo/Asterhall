@@ -22,8 +22,11 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
  const ready=i=>hub.agents[i]?.installed,setting=i=>agentSetting(i,p);
  const plan={agents:(agents||crew.filter(ready).slice(0,mode==='plan'?crew.length:1)).filter(i=>crew.includes(i)),mode,relay:false,policy:{},briefs:{},steps:{},
   depth:Object.hasOwn(depthNames,saved.depth)?saved.depth:'standard',parts:new Set(Array.isArray(saved.parts)?saved.parts:Object.keys(partNames)),
-  rounds:[1,2,3,4,5].includes(saved.rounds)?saved.rounds:1,exchanges:[0,1,2,3,4].includes(saved.exchanges)?saved.exchanges:1,onCall:new Set(),room:t?t.id:'',views:{}};
- const method=()=>plan.mode==='plan'?'plan':plan.agents.length<2?'solo':plan.relay?'relay':'parallel';
+  rounds:[1,2,3,4,5].includes(saved.rounds)?saved.rounds:1,exchanges:[0,1,2,3,4].includes(saved.exchanges)?saved.exchanges:1,onCall:new Set(),room:t?t.id:'',views:{},
+  keep:[0,1,2,3].includes(saved.keep)?saved.keep:0,checks:typeof saved.checks==='string'?saved.checks:''};
+ const method=()=>plan.mode==='plan'?'plan':plan.relay?'relay':plan.agents.length<2?'solo':'parallel';
+ // How far the slider goes. One agent alone always keeps going, and three or more only take one turn each.
+ const keep=()=>method()!=='relay'||plan.agents.length>2?0:Math.max(plan.agents.length===1?1:0,plan.keep);
  const archive=()=>plan.depth!=='none';
  dialog(task?say`Start ${task.ref}`:say('Brief the team'),say`<form id="briefing"><div class="briefingMain">
    ${note?`<p class="warnNote">${esc(note)}</p>`:''}
@@ -45,12 +48,12 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
  const live=()=>serial===briefingSerial&&form.isConnected;
 
  function crewRow(i,n){
-  const s=setting(i),relay=method()==='relay',group=method()==='parallel',step=plan.steps[i]||='work';
+  const s=setting(i),loop=keep()>0,relay=method()==='relay'&&!loop,group=method()==='parallel',step=plan.steps[i]||='work';
   const habit=policies[habitOf(i,t?.id||plan.room)][0];
-  return `<div class="crewRow" data-row="${i}">${relay?say`<div class="order"><b>${n+1}</b><button type="button" data-up="${i}" ${n?'':'disabled'} aria-label="Move ${esc(team[i].name)} earlier">${icon('down')}</button><button type="button" data-down="${i}" ${n<plan.agents.length-1?'':'disabled'} aria-label="Move ${esc(team[i].name)} later">${icon('down')}</button></div>`:''}
+  return `<div class="crewRow" data-row="${i}">${relay||loop&&plan.agents.length>1?say`<div class="order"><b>${n+1}</b><button type="button" data-up="${i}" ${n?'':'disabled'} aria-label="Move ${esc(team[i].name)} earlier">${icon('down')}</button><button type="button" data-down="${i}" ${n<plan.agents.length-1?'':'disabled'} aria-label="Move ${esc(team[i].name)} later">${icon('down')}</button></div>`:''}
    ${avatar(i)}<div class="crewWho"><b>${esc(team[i].name)}</b><small>${esc((s?.model||say('Harness default'))+(s?.effort?' · '+effortName(s.effort):''))}</small></div>
    ${relay?say`<select data-step="${i}" aria-label="Step type for ${esc(team[i].name)}"><option value="work" ${step==='work'?'selected':''}>Edits files</option><option value="plan" ${step==='plan'?'selected':''}>Checks only</option></select>`:''}
-   ${group?say`<span class="sessionFixed">New session in its own copy</span>`:say`<select data-session="${i}" aria-label="Session for ${esc(team[i].name)}"><option value="">Default · ${habit}</option>${Object.entries(policies).map(([k,[label]])=>`<option value="${k}" ${plan.policy[i]===k?'selected':''}>${label}</option>`).join('')}</select>`}
+   ${loop?`<span class="sessionFixed">${plan.agents.length===1?say('Works and checks, in two sessions'):n?say('Does the work'):say('Commands and checks')}</span>`:group?say`<span class="sessionFixed">New session in its own copy</span>`:say`<select data-session="${i}" aria-label="Session for ${esc(team[i].name)}"><option value="">Default · ${habit}</option>${Object.entries(policies).map(([k,[label]])=>`<option value="${k}" ${plan.policy[i]===k?'selected':''}>${label}</option>`).join('')}</select>`}
    ${relay||group?say`<input data-focus="${i}" maxlength="500" autocomplete="off" value="${esc(plan.briefs[i]||'')}" placeholder="${relay?say('This step'):say('Focus')} · ${esc(team[i].role)}" aria-label="Focus for ${esc(team[i].name)}">`:''}
    <small class="why"></small></div>`
  }
@@ -58,14 +61,15 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
   if(!live())return;
   const m=method(),many=plan.agents.length>1;
   form.querySelectorAll('[data-who]').forEach(b=>b.setAttribute('aria-pressed',String(plan.agents.includes(+b.dataset.who))));
-  const choices=many?[['plan',say`${plan.agents.length} plans`,say('Read-only. They answer apart, then compare.')],['parallel',say('Parallel work'),say('Separate copies, merged when nothing overlaps.')],['relay',say('Relay'),say('One after another in the same folder.')]]
-   :[['plan',say('Plan'),say('Read-only. Nothing in the folder changes.')],['solo',say('Work'),say('May change files in the project folder.')]];
+  const choices=many?[['plan',say`${plan.agents.length} plans`,say('Read-only. They answer apart, then compare.')],['parallel',say('Parallel work'),say('Separate copies, merged when nothing overlaps.')],['relay',say('Relay'),keep()?say('One works, one checks, until it holds.'):say('One after another in the same folder.')]]
+   :[['plan',say('Plan'),say('Read-only. Nothing in the folder changes.')],['solo',say('Work'),say('May change files in the project folder.')],['relay',say('Relay'),say('Works, checks itself and repeats.')]];
   $('#briefMethods').innerHTML=choices.map(([k,label,help])=>`<button type="button" data-method="${k}" aria-pressed="${m===k}"><b>${label}</b><small>${help}</small></button>`).join('');
   $('#briefCrew').innerHTML=plan.agents.map(crewRow).join('');
   const others=crew.filter(i=>!plan.agents.includes(i)&&ready(i)),call=archive()&&plan.exchanges&&['plan','solo'].includes(m)&&t?.member==null&&others.length;
   const allReady=(p?.team||squadSlots()).filter(i=>!plan.agents.includes(i)&&ready(i));
-  $('#briefOptions').innerHTML=`${m==='plan'?say`<label class="optionRow"><span>Discussion rounds<small>${plan.rounds===1?say('One independent answer each.'):say('Later rounds share the earlier answers by name.')}</small></span><select id="planRounds">${[1,2,3,4,5].map(n=>`<option ${n===plan.rounds?'selected':''}>${n}</option>`).join('')}</select></label>`:''}
-   ${archive()?say`<label class="optionRow"><span>Reply rounds<small>${plan.exchanges?say('Agents may wake each other to answer open questions.'):say('Questions wait in the post room for the next turn.')}</small></span><select id="replyRounds">${[0,1,2,3,4].map(n=>`<option value="${n}" ${n===plan.exchanges?'selected':''}>${n||say('Off')}</option>`).join('')}</select></label>`:''}
+  const loop=keep();
+  $('#briefOptions').innerHTML=`${m==='relay'?keepOptions(loop,plan.agents.length,plan.checks):''}${m==='plan'?say`<label class="optionRow"><span>Discussion rounds<small>${plan.rounds===1?say('One independent answer each.'):say('Later rounds share the earlier answers by name.')}</small></span><select id="planRounds">${[1,2,3,4,5].map(n=>`<option ${n===plan.rounds?'selected':''}>${n}</option>`).join('')}</select></label>`:''}
+   ${archive()&&!loop?say`<label class="optionRow"><span>Reply rounds<small>${plan.exchanges?say('Agents may wake each other to answer open questions.'):say('Questions wait in the post room for the next turn.')}</small></span><select id="replyRounds">${[0,1,2,3,4].map(n=>`<option value="${n}" ${n===plan.exchanges?'selected':''}>${n||say('Off')}</option>`).join('')}</select></label>`:''}
    ${call?say`<div class="optionRow"><span>On call<small>They only take a turn if someone asks them. Read-only.</small></span><div class="callPick">${others.map(i=>`<button type="button" data-call="${i}" aria-pressed="${plan.onCall.has(i)}">${avatar(i)}${esc(team[i].name)}</button>`).join('')}</div></div>`:''}
    ${plan.agents.length===1&&plan.rounds*(m==='plan')<2&&allReady.length&&!plan.onCall.size?say`<label class="optionRow"><span>Independent review<small>One read-only review in a separate chat afterwards.</small></span><select id="peerTarget"><option value="">None</option>${allReady.map(i=>`<option value="${i}" ${plan.reviewer===i?'selected':''}>${esc(team[i].name)}</option>`).join('')}</select></label>`:''}
    ${m==='solo'?say`<label class="optionRow"><span>Prepare a commit<small>Local commit only. You approve any push on this PC.</small></span><input type="checkbox" id="preparePush" ${plan.push?'checked':''}></label>`:''}
@@ -75,8 +79,8 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
   manor.paint();cost();reasons();ask()
  }
  function cost(){
-  const n=plan.agents.length,m=method(),base=m==='plan'?n*plan.rounds:m==='parallel'?n*2:n,extra=archive()?plan.exchanges*(n+(['plan','solo'].includes(m)?plan.onCall.size:0)):0;
-  $('#briefCost').textContent=n?say`${base} ${base===1?'turn':'turns'}${extra?say`, up to ${extra} more for replies`:''}. Uses your provider quota.`:say('Choose at least one agent.');
+  const n=plan.agents.length,m=method(),loop=keep(),base=m==='plan'?n*plan.rounds:m==='parallel'?n*2:n,extra=archive()?plan.exchanges*(n+(['plan','solo'].includes(m)?plan.onCall.size:0)):0;
+  $('#briefCost').textContent=loop?keepCost(loop):n?say`${base} ${base===1?'turn':'turns'}${extra?say`, up to ${extra} more for replies`:''}. Uses your provider quota.`:say('Choose at least one agent.');
   const send=$('#briefSend');send.textContent=m==='plan'?(n>1?say`Ask ${n} agents`:n?say`Ask ${team[plan.agents[0]].name}`:say('Ask')):m==='relay'?say('Start relay'):m==='parallel'?say('Start parallel work'):n?say`Start ${team[plan.agents[0]].name}`:say('Start');
   send.disabled=!n||hub.posting||m==='relay'&&n>6||!field.value.trim()&&!files.length
  }
@@ -84,7 +88,7 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
  function reasons(){
   for(const row of form.querySelectorAll('.crewRow')){
    const v=plan.views[row.dataset.row],s=v?.session,el=row.querySelector('.why');
-   if(method()==='parallel'){el.textContent='';continue}
+   if(method()==='parallel'||keep()){el.textContent='';continue}
    if(!s){el.textContent='';continue}
    const full=s.used&&s.size?say` · ${Math.round(s.used/s.size*100)}% full`:'';
    el.textContent=s.resume?say`Continues its session · turn ${s.turns+1}${full}`:say`New session · ${say(s.why||'Chosen for this message')}`;
@@ -92,15 +96,16 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
   }
  }
  function payload(){
-  const m=method(),agents=plan.agents,body={agents,text:field.value.trim(),mode:plan.mode==='plan'?'plan':'work',quote:quote?.id||null,parallel:m==='parallel',settings:agents.map(setting)};
-  if(m==='relay')Object.assign(body,{relay:true,steps:agents.map(i=>({agent:i,mode:plan.steps[i]||'work',brief:(plan.briefs[i]||'').trim()}))});
+  const m=method(),loop=keep(),agents=plan.agents,body={agents,text:field.value.trim(),mode:plan.mode==='plan'?'plan':'work',quote:quote?.id||null,parallel:m==='parallel',settings:agents.map(setting)};
+  if(loop)Object.assign(body,{relay:true,persist:{rounds:keepStops[loop].rounds,checks:checkList(plan.checks)}});
+  else if(m==='relay')Object.assign(body,{relay:true,steps:agents.map(i=>({agent:i,mode:plan.steps[i]||'work',brief:(plan.briefs[i]||'').trim()}))});
   if(m==='parallel')body.briefs=Object.fromEntries(agents.map(i=>[i,(plan.briefs[i]||'').trim()]).filter(x=>x[1]));
   if(m==='plan')body.maxRounds=plan.rounds;
-  if(archive())Object.assign(body,{carry:{depth:plan.depth,parts:[...plan.parts]},exchanges:plan.exchanges});
+  if(archive())Object.assign(body,{carry:{depth:plan.depth,parts:[...plan.parts]},exchanges:loop?0:plan.exchanges});
   const calls=[...plan.onCall].filter(i=>!agents.includes(i));
   if(archive()&&plan.exchanges&&calls.length&&['plan','solo'].includes(m))body.onCall=calls;
   const chosen=Object.fromEntries(agents.filter(i=>plan.policy[i]).map(i=>[i,plan.policy[i]]));
-  if(m!=='parallel'&&Object.keys(chosen).length)body.sessions=chosen;
+  if(m!=='parallel'&&!loop&&Object.keys(chosen).length)body.sessions=chosen;
   if(m==='solo'&&plan.push)body.preparePush=true;
   if($('#peerTarget')&&plan.reviewer!=null&&agents.length===1&&!body.onCall)Object.assign(body,{reviewer:plan.reviewer,reviewSetting:setting(plan.reviewer)});
   if(task)body.task=task.id;
@@ -139,6 +144,8 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
   if(d.step!=null)plan.steps[d.step]=el.value;
   else if(el.id==='planRounds')plan.rounds=+el.value;
   else if(el.id==='replyRounds')plan.exchanges=+el.value;
+  else if(el.id==='keepGoing'){plan.keep=+el.value;draw();$('#keepGoing')?.focus();return}
+  else if(el.id==='keepChecks'){ask();return}
   else if(el.id==='peerTarget'){plan.reviewer=el.value===''?null:+el.value;return}
   else if(el.id==='preparePush'){plan.push=el.checked;return}
   else if(el.id==='withHistory'){plan.history=el.checked;return}
@@ -147,7 +154,7 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
   else return;
   draw()
  });
- form.addEventListener('input',e=>{if(e.target===field){cost();ask()}else if(e.target.dataset.focus!=null)plan.briefs[e.target.dataset.focus]=e.target.value});
+ form.addEventListener('input',e=>{if(e.target===field){cost();ask()}else if(e.target.id==='keepChecks')plan.checks=e.target.value;else if(e.target.id==='keepGoing')$('.keepHead output').textContent=keepStops[+e.target.value].name;else if(e.target.dataset.focus!=null)plan.briefs[e.target.dataset.focus]=e.target.value});
  form.onsubmit=async e=>{
   e.preventDefault();
   const body=payload();if(!body.agents.length||!body.text&&!files.length||hub.posting)return;
@@ -162,7 +169,7 @@ function briefTeam({project,thread=null,text='',agents=null,mode='plan',task=nul
    if(hub.request?.signature!==signature)hub.request={signature,id:crypto.randomUUID()};
    await sendWithFiles({...full,id:hub.request.id,history:!archive()&&!!plan.history,confirmed:true},files);
    releaseFiles(t.id,files);hub.request=null;
-   for(const slot of new Set([t.id,key]))write('briefing.'+slot,JSON.stringify({depth:plan.depth,parts:[...plan.parts],rounds:plan.rounds,exchanges:plan.exchanges}));
+   for(const slot of new Set([t.id,key]))write('briefing.'+slot,JSON.stringify({depth:plan.depth,parts:[...plan.parts],rounds:plan.rounds,exchanges:plan.exchanges,keep:plan.keep,checks:plan.checks}));
    if(form.isConnected)modal.close();
    done?.();
    if(isHome||current!==t)chooseView(t.id);

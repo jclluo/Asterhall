@@ -126,9 +126,10 @@ def serve(instance):
                             time.sleep(.25)
                         with collab.LOCK:
                             stop.set()
-                            if collab.RUNNING:
+                            collab.persist.drain()
+                            if collab.RUNNING or collab.persist.ACTIVE:
                                 report('draining')
-                        while collab.RUNNING:
+                        while collab.RUNNING or collab.persist.ACTIVE:
                             time.sleep(.3)
                         report('stopping')
                         if desktop.close(PORT):
@@ -137,6 +138,7 @@ def serve(instance):
                         write_atomic(REQUEST, '')
                         with collab.LOCK:
                             stop.clear()
+                            collab.persist.drain(False)
                             report('ready', 'Finish dictation or save pending files, then run End Asterhall again.')
                 finally:
                     tray_icon.close()

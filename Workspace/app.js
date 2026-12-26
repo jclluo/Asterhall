@@ -28,7 +28,7 @@ const defaultChat=()=>find('general')||hub.rooms.find(t=>!t.archived)||builtins[
 const custom=readMany('threads').filter(t=>/^t[\da-z]+$/.test(t?.id)&&typeof t.title==='string');
 const all=()=>[...(hub.rooms.length?hub.rooms:dms),...custom,...builtins];
 const find=id=>all().find(t=>t.id===id);
-const messages=t=>t.connected?[...(t.id.startsWith('dm')?readMany('posts.'+t.id):[]),...feedFor(t.id)]:readMany('posts.'+t.id);
+const messages=(t,notes=false)=>t.connected?[...(t.id.startsWith('dm')?readMany('posts.'+t.id):[]),...shownFeed(t.id,notes)]:readMany('posts.'+t.id);
 const short=matchMedia('(max-width: 1120px)'),narrow=matchMedia('(max-width: 760px)');
 let current=find(read('last'))||builtins[0]||{id:'general'},isHome=true,side='squad',hiddenSquad=false,homeSquad=false,activeVoice=null,noteOpen=false,drawer=false,chooseScene;
 const nameOf=p=>p.author===-2?'Asterhall':p.author<0?hub.owner:team[p.author]?.name||say('Unknown agent');

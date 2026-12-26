@@ -129,7 +129,7 @@ class Copies:
         self.created=True
         names=files(self.project)
         total=sum((self.project/r).stat().st_size for r in names.values())
-        if shutil.disk_usage(self.root).free<total*len(self.agents)+256*1024**2:
+        if shutil.disk_usage(self.root).free<total*len(self.trees)+256*1024**2:
             raise Unsafe('Insufficient free space for isolated work copies.')
         for tree in self.trees.values():tree.mkdir(parents=True)
         for key,rel in names.items():

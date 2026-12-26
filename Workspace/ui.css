@@ -183,6 +183,8 @@ dialog .bar{margin-bottom:16px}dialog p{color:var(--fg3);margin:12px 0;line-heig
 .postTag{color:var(--accent);background:none;display:block;border:none;padding:0 0 6px}
 .by{flex-wrap:wrap;align-items:center;row-gap:2px}
 .respond{padding:4px;color:var(--dim)}.respond svg{width:14px;height:14px}
+.taken{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px}.taken .reviewBatch{margin:0}
+.takeFacts{margin:16px 0 4px;padding-left:18px;color:var(--soft);font-size:14px;line-height:1.6}
 .excerpt{color:var(--fg2);font-size:15px;line-height:1.67;overflow-wrap:anywhere}
 .excerpt summary,.book summary{cursor:pointer;overflow-wrap:anywhere}
 .excerpt[open] summary{font-size:0}.excerpt[open] summary b{font-size:0}.excerpt[open] summary b:after{content:var(--word-collapse,"Collapse");font-size:12px}

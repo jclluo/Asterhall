@@ -36,8 +36,8 @@ import roster
 HERE = Path(__file__).resolve().parent
 MODULES = """git_review.py work_tools.py chatfiles.py acp.py deepseek_acp.py harnesses.py harnesses.json harnesses.js asterhall-acp.mjs antigravity.py alerts.py
 app.js attachments.js references.js references.css references.py run_files.py run_files.js bridge.js desktop.py tray.py notice_link.py capture.js collab.py discovery.py discussion.py
-headless.py archive.py mail.py packets.py relay.py sessions.py signals.py hall.js hall.css palace.js salon.js desk.js desk.css briefing.js icons.js index.html asterhall.py parallel.py peer.js peer.py
-preferences.py profiles.py projects.css projects.js projects.py roster.py setup_asterhall.py squad.py
+headless.py archive.py mail.py packets.py persist.py persist.js relay.py sessions.py signals.py hall.js hall.css palace.js salon.js desk.js desk.css briefing.js icons.js index.html asterhall.py parallel.py peer.js peer.py
+preferences.py profiles.py projects.css projects.js projects.py roster.py setup_asterhall.py squad.py withdrawn.py
 sprites.js squad.js ui.css voice.js worlds.js language.py language.js chinese.json themes.py themes.js themes.css themes.json
 skills/asterhall-peer/SKILL.md skills/asterhall-peer/agents/openai.yaml skills/asterhall-peer/scripts/asterhall_peer.py
 skills/asterhall-theme/SKILL.md skills/asterhall-theme/agents/openai.yaml skills/asterhall-theme/scripts/asterhall_theme.py
@@ -348,8 +348,8 @@ def update(destination,open_it=True):
         raise ValueError('Run the update from a new copy of Asterhall, not from the installation itself.')
     running=control(folder,'status')[1]!='stopped'
     if running:
-        jobs=ask(port,'/api/history?after=0').get('jobs') or []
-        if jobs:raise ValueError('Agents are still working. Update when they have finished.')
+        now=ask(port,'/api/history?after=0')
+        if now.get('jobs') or any(r.get('stage')=='running' for r in now.get('persist') or []):raise ValueError('Agents are still working. Update when they have finished.')
         code,text=control(folder,'end')
         if code or not stopped(folder):raise ValueError(text or 'Asterhall is still open. Close it and run the update again.')
     stamp=time.strftime('%Y%m%d-%H%M%S')

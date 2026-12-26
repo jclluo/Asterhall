@@ -335,7 +335,7 @@ function keepDrafts(root,draw){
 }
 function turnLine(p){
  if(!p.session&&!p.context)return '';
- const s=p.session,label=s?(s.resume?say`Same session · turn ${s.turn}`:say('New session')):say('Context');
+ const s=p.session,label=s?(s.resume?s.copied?say`Copy of the session · turn ${s.turn}`:say`Same session · turn ${s.turn}`:say('New session')):say('Context');
  return say`<button class="turnLine" data-action="turnContext:${p.id}" title="See what Asterhall sent for this turn">${icon(s?.resume?'restore':'plus')}${label}<span>What was sent</span></button>`
 }
 function requestLine(p,t){
@@ -352,7 +352,7 @@ async function turnContext(post){
   const {turns}=await api('context?post='+encodeURIComponent(post));if(!box.isConnected)return;
   box.innerHTML=turns.map(r=>{
    const s=r.session;
-   return say`<p>${s?(s.resume?say('Continued an open session. Only what changed was sent.'):say`Started a new session${s.why?locale?'：'+esc(say(s.why)):': '+esc(s.why[0].toLowerCase()+s.why.slice(1)):''}.`):''} Asterhall sent about <b>${kilo(r.tokens)} tokens</b>. ${s?.used?say`Afterwards the session held <b>${kilo(s.used)} tokens</b>${s.size?say` (${Math.round(s.used/s.size*100)}% full)`:''}, including the agent’s own instructions and tools.`:say('The agent’s own instructions and tools come on top.')}</p>
+   return say`<p>${s?(s.resume?s.copied?say('The session was open in another app, so this turn continued in a copy with its full history. Only what changed was sent.'):say('Continued an open session. Only what changed was sent.'):say`Started a new session${s.why?locale?'：'+esc(say(s.why)):': '+esc(s.why[0].toLowerCase()+s.why.slice(1)):''}.`):''} Asterhall sent about <b>${kilo(r.tokens)} tokens</b>. ${s?.used?say`Afterwards the session held <b>${kilo(s.used)} tokens</b>${s.size?say` (${Math.round(s.used/s.size*100)}% full)`:''}, including the agent’s own instructions and tools.`:say('The agent’s own instructions and tools come on top.')}</p>
    <div class="readRow"><div class="readBar" style="--w:1">${r.sections.map(x=>`<i style="flex:${x.tokens};--c:${sectionTones[x.key]||'#9da3c9'}"></i>`).join('')}<i class="rest" style="flex:${r.base+r.message+r.quote}"></i></div>
    ${r.sections.map(x=>`<details><summary><i style="--c:${sectionTones[x.key]||'#9da3c9'}"></i>${esc(say(x.title))}<small>${kilo(x.tokens)}${x.dropped?say` · ${x.dropped} left out`:''}</small></summary><pre>${esc(x.text)}</pre></details>`).join('')}
    <small class="quiet">Message ${kilo(r.message)} · Instructions ${kilo(r.base)}${r.quote?say` · Quote ${kilo(r.quote)}`:''}</small></div>`

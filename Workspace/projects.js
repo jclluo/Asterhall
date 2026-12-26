@@ -7,7 +7,7 @@ const projectPath=t=>projectById(t.project)?.folder||'Projects\\Workbench';
 const teamFor=t=>projectById(t.project)?.team||squadSlots();
 const roomsOf=p=>hub.rooms.filter(t=>t.project===p.id&&!t.archived);
 const projectJobs=p=>hub.jobs.filter(j=>roomsOf(p).some(t=>t.id===j.thread));
-const mostRecent=t=>feedFor(t.id).at(-1)?.ts||t.created||0;
+const mostRecent=t=>shownFeed(t.id).at(-1)?.ts||t.created||0;
 const recentFirst=(a,b)=>mostRecent(b)-mostRecent(a);
 function navProjects(){
  const navRoom=t=>btn('thread:'+t.id,t.title,t.archived?'folder':t.member!=null?'message':'hash',`<span>${esc(t.title)}</span>`,!isHome&&t===current?'chosen':'');
@@ -67,7 +67,7 @@ function projectBoard(){
 function roomList(rooms,library){
  return `<div class="roomStack">${rooms.map(t=>{
   const date=mostRecent(t);
-  const last=feedFor(t.id).at(-1);
+  const last=shownFeed(t.id).at(-1);
   const sub=library?projectById(t.project)?.title:last?nameOf(last)+' · '+last.text.slice(0,100):say('No messages yet');
   return `<button class="roomCard" data-action="thread:${esc(t.id)}">${t.member!=null?avatar(t.member):icon('hash')}<span><b>${esc(t.title)}</b><small>${esc(sub||'')}</small></span><time>${date?new Date(date).toLocaleDateString(locale,{month:'short',day:'numeric'}):''}</time>${icon('go')}</button>`
  }).join('')||say`<p>Start a team conversation or a direct chat here.</p>`}</div>`

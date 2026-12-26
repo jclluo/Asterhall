@@ -23,7 +23,7 @@ APP = "asterhall-local-workspace-1"
 FILES = {"index.html": "text/html", "ui.css": "text/css", "projects.css": "text/css", "references.css": "text/css",
          "hall.css": "text/css", "desk.css": "text/css", "themes.css": "text/css"}
 FILES.update(dict.fromkeys(["language.js", "phrases.js", "app.js", "squad.js", "harnesses.js", "peer.js", "projects.js", "worlds.js", "icons.js", "themes.js", "sprites.js", "palace.js", "salon.js",
-                            "hall.js", "desk.js", "briefing.js", "references.js", "run_files.js", "bridge.js", "attachments.js", "voice.js", "capture.js"], "text/javascript"))
+                            "hall.js", "desk.js", "briefing.js", "persist.js", "references.js", "run_files.js", "bridge.js", "attachments.js", "voice.js", "capture.js"], "text/javascript"))
 inference = threading.Lock()
 model = None
 model_error = False
@@ -289,7 +289,7 @@ class Workspace(BaseHTTPRequestHandler):
             except ValueError as e:return self.reply(400,error=str(e)[:180])
             except Exception:return self.reply(500,error='Peer service unavailable. Check receipt before retrying.')
         if self.path in ('/api/send','/api/new','/api/stop','/api/settings','/api/rescan','/api/resolve','/api/project','/api/move','/api/pick-folder','/api/peer-decision','/api/retry-plan','/api/tool-decision','/api/tool-details','/api/alerts','/api/reference','/api/git-review',
-                         '/api/briefing','/api/record','/api/brief','/api/answer','/api/session','/api/language','/api/squad','/api/theme'):
+                         '/api/briefing','/api/record','/api/brief','/api/answer','/api/session','/api/language','/api/squad','/api/theme','/api/persist','/api/take-back'):
             if (self.headers.get('Host')!=self.local_host or self.headers.get('Origin')!='http://'+self.local_host
                     or self.headers.get('Content-Type')!='application/json'
                     or self.headers.get('X-Asterhall-Client')!='workspace'):

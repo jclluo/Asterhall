@@ -161,6 +161,7 @@ class Permissions:
         self.answers=queue.Queue()
         self.lock=threading.Lock()
         self.root=None
+        self.policy=None     # Answers every request at once when nobody is there to ask.
 
     def begin(self,tree,work):
         with self.lock:
@@ -223,6 +224,9 @@ class Permissions:
             return
         item=dict(id=key,tool=tool,details=details)
         if event.get('turn') is True:item['turn']=True
+        if self.policy:
+            self.answers.put(dict(kind='decision',id=key,allow=self.policy(item) is True))
+            return
         with self.lock:
             if key in self.pending:return
             if len(details)<=INLINE_DETAILS and ordinary_read(self.root,item):

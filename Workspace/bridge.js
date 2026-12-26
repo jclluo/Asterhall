@@ -1,6 +1,6 @@
 'use strict';
 // The client keeps local notes and recording buffers separate from agent requests.
-const hub={retries:[],owner:say('You'),peers:[],projects:[],rooms:[],byThread:new Map(),files:new Map(),cursor:0,agents:[],settings:[],jobs:[],pulse:{},sessions:{open:[],habits:[]},mail:[],stats:{},ready:false,
+const hub={retries:[],owner:say('You'),peers:[],projects:[],rooms:[],byThread:new Map(),files:new Map(),cursor:0,agents:[],settings:[],jobs:[],pulse:{},sessions:{open:[],habits:[]},mail:[],runs:new Map(),withdrawn:[],hidden:new Set(),taken:new Set(),stats:{},ready:false,
   mode:'plan',selected:[],quote:null,limit:32,posting:false,polling:null,request:null};
 async function api(path,body){
  const options={headers:{'X-Asterhall-Client':'workspace'},cache:'no-store'};
@@ -19,6 +19,8 @@ function ownWords(p){
 // A relay step that has not received the baton yet.
 const waitingTurn=j=>!!j.relay&&/^Waiting/.test(j.phase||'');
 const feedFor=id=>hub.byThread.get(id)||[];
+// Messages the user took back stay out of every view. With notes, one line marks where each of them was.
+const shownFeed=(id,notes=false)=>feedFor(id).filter(p=>!hub.hidden.has(p.id)||notes&&hub.taken.has(p.id));
 function pushStateData(data){
  let squadChanged=false,harnessChange=false;
  if(data.roster){
@@ -61,6 +63,12 @@ function pushStateData(data){
    for(const row of [...hub.retries,...data.retries])touched.add(row.thread);
    hub.retries=data.retries
  }
+ const withdrawn=data.withdrawn||[];
+ if(JSON.stringify(hub.withdrawn)!==JSON.stringify(withdrawn)){
+   for(const row of [...hub.withdrawn,...withdrawn])touched.add(row.thread);
+   hub.withdrawn=withdrawn;hub.hidden=new Set(withdrawn.flatMap(r=>r.posts));hub.taken=new Set(withdrawn.map(r=>r.request));
+   if(hub.quote&&hub.hidden.has(hub.quote.id))hub.quote=null
+ }
  for(const f of data.peerFiles||[])hub.files.set(f.id,f);
  const peers=data.peers||[];
  if(JSON.stringify(hub.peers)!==JSON.stringify(peers)){
@@ -74,6 +82,7 @@ function pushStateData(data){
    if(!hub.byThread.has(m.thread))hub.byThread.set(m.thread,[]);
    hub.byThread.get(m.thread).push(m);hub.cursor=m.seq;touched.add(m.thread);
  }
+ const runs=syncRuns(data.persist);
  const changed=roomsChanged||agentChange||harnessChange||deskChange||JSON.stringify(hub.jobs)!==JSON.stringify(data.jobs);
  hub.jobs=data.jobs;
  if(data.alerts)updateNotifications(data.alerts);
@@ -81,13 +90,13 @@ function pushStateData(data){
   p.working=hub.jobs.some(j=>j.agent===i&&!waitingTurn(j));
   p.state=!hub.agents[i]?.installed?say('Unavailable'):p.working?say('Working'):hub.jobs.some(j=>j.agent===i)?say('Next in line'):say('Idle');
  });
- return {roomsChanged,touched,changed,deskChange};
+ return {roomsChanged,touched,changed,deskChange,runs};
 }
 async function refreshHub(){
  if(hub.polling)return hub.polling;
  hub.polling=(async()=>{
    const data=await api('history?after='+hub.cursor+'&roster='+(hub.rosterStamp||''));
-   const {touched,changed,roomsChanged,deskChange}=pushStateData(data);
+   const {touched,changed,roomsChanged,deskChange,runs}=pushStateData(data);
    if(roomsChanged||deskChange){const old=$('#dest').value;navList();if(old)$('#dest').value=old}
    if(changed){drawCards();if(isHome&&!projectPage)manor.refresh();else manor.paint()}
    if(projectPage&&(changed||touched.size))projectBoard();
@@ -101,6 +110,7 @@ async function refreshHub(){
       keepDrafts($('#history'),()=>drawFeed());if(!atEnd)feed.scrollTop=y;
      }
      if(changed||touched.has(current.id))drawRouting();
+     if(runs.size&&!touched.has(current.id)&&!roomsChanged)refreshRuns(runs);
      if(deskChange&&!touched.has(current.id))refreshCards();
      // Offer one review only for a newly returned, explicitly opted-in turn in the foreground.
      const ready=data.posts.find(p=>p.thread===current.id&&p.gitReview&&!p.issues?.length&&
@@ -115,7 +125,7 @@ async function refreshHub(){
 }
 async function pollHub(){
  try{await refreshHub()}catch{if(hub.ready){hub.ready=false;if(!isHome)drawRouting();drawCards()}}
- setTimeout(pollHub,hub.jobs.length?1600:6500);
+ setTimeout(pollHub,hub.jobs.length||liveRuns().length?1600:6500);
 }
 async function bootAsterhall(){
  try{
@@ -314,12 +324,52 @@ function retryPlan(job){
    }catch(err){notify(err.message)}
  }
 }
+// Taking back a message hides it with its replies and stops its run. Nothing is deleted.
+const takenLine=(p,t)=>`<article class="event" data-post="${esc(p.id)}"><span class="me">${icon('undo')}</span><div><p class="taken">${say('You took back a message.')} ${t.archived?'':btn('putBack:'+p.id,say('Show the message and its replies again'),'',say('Put back'),'reviewBatch')}</p></div></article>`;
+function takeBack(id){
+ const t=current,p=feedFor(t.id).find(m=>m.id===id);
+ if(!p||p.author!==-1)return;
+ const running=[...new Set(hub.jobs.filter(j=>j.post===id).map(j=>team[j.agent].name))].join(locale?'、':', ');
+ const facts=[running?say`This stops ${esc(running)} now. What was already used still counts toward your quota or bill.`:'',
+  say('The message and every reply to it leave this conversation. Agents no longer receive them as context.'),
+  p.targets?.length?say('An agent that already read the message is told to disregard it.'):'',
+  p.targets?.length&&p.tag!=='Plan'?say('Files that were already changed stay changed.'):'',
+  p.files?.length?say('Attach its files again if you send it again.'):'',
+  say('Nothing is deleted. You can put the message back at any time.')].filter(Boolean);
+ dialog(say('Take back this message?'),`<div class="sendPreview">${esc(p.text.slice(0,600))}</div><ul class="takeFacts">${facts.map(x=>`<li>${x}</li>`).join('')}</ul>
+  <div class="bottomButtons">${btn('dismiss',say('Cancel'),'',say('Cancel'))}<button id="confirmTakeBack" class="primary">${say('Take back')}</button></div>`);
+ $('#confirmTakeBack').focus();
+ $('#confirmTakeBack').onclick=async e=>{
+   e.currentTarget.disabled=true;modal.close();
+   if(!await moveMessage(t,id,false)||current!==t||isHome)return;
+   if(message.value.trim())return notify(say('Taken back. Your current draft was kept.'));
+   // The words return to the message box with the same recipients, ready to be corrected.
+   const again=(p.targets||[]).filter(i=>teamFor(t).includes(i)&&!team[i].removed);
+   hub.explicit=true;updateSelection(again);
+   if(again.length)hub.mode=p.tag==='Plan'?'plan':'work';
+   message.value=p.text;updateMessage();drawRouting();message.focus()
+ }
+}
+async function moveMessage(t,id,back){
+ try{
+   await api('take-back',{thread:t.id,post:id,back});
+   if(hub.polling)await hub.polling.catch(()=>{});
+   await refreshHub();return true
+ }catch(err){notify(err.message);return false}
+}
+commands.takeBack=takeBack;
+commands.putBack=async id=>{
+ const t=current,words=feedFor(t.id).find(m=>m.id===id)?.text;
+ // The copy in the message box would be sent twice. Anything the user changed stays.
+ if(await moveMessage(t,id,true)&&current===t&&!isHome&&message.value===words){message.value='';updateMessage();drawRouting()}
+};
 function historyMarkup(t,focus){
- const all=messages(t),index=new Map(all.map((a,i)=>[a.id,i]));
+ const all=messages(t,true),index=new Map(all.map((a,i)=>[a.id,i]));
  if(index.has(focus))hub.limit=Math.max(hub.limit,all.length-index.get(focus)+4);
  const list=all.slice(-hub.limit);
  const item=p=>{
-   const i=p.author,src=all[index.get(p.quote)],system=i===-2;
+   if(hub.taken.has(p.id))return takenLine(p,t);
+   const i=p.author,src=hub.hidden.has(p.quote)?undefined:all[index.get(p.quote)],system=i===-2;
    const ref=(q,label)=>q?`<button class="quoted" data-action="quote:${esc(q.id)}"><b>${icon('back')}${esc(label)}${q.round?say` · Round ${q.round}`:''}</b><span>${esc(q.text.slice(0,160))}</span></button>`:'';
    const cited=(p.refs||[]).map(r=>ref(all[index.get(r.id)],team[r.author].name+' · '+say(r.label))).join('');
    // A reply right below its request does not need to repeat it.
@@ -335,13 +385,13 @@ function historyMarkup(t,focus){
    const body=`${postBlocks(words)}${p.briefs?Object.entries(p.briefs).map(([n,text])=>`<div class="briefNote"><b>${esc(team[n].name)}</b> ${esc(text)}</div>`).join(''):''}${p.batch?btn('workFiles:'+p.batch,say('Open work files'),'layers',say('Files'),'reviewBatch')+btn('reviewRun:'+p.batch,say('Review file changes'),'review',say('Review changes'),'reviewBatch'):''}`;
    const lines=p.signals?.length?`<div class="signals" data-signals="${esc(p.id)}">${signalCards(p,t)}</div>`:'';
    return `<article class="${system?'event':''}" data-post="${esc(p.id)}">${author}<div>
-    <div class="by"><strong>${esc(nameOf(p))}</strong>${i>=0?`<small>${esc(team[i].engine)}</small>`:''}<time>${esc(timestamp)}</time>${t.archived?'':btn('respond:'+p.id,say('Quote this message'),'back','','respond')}</div>
+    <div class="by"><strong>${esc(nameOf(p))}</strong>${i>=0?`<small>${esc(team[i].engine)}</small>`:''}<time>${esc(timestamp)}</time>${t.archived?'':btn('respond:'+p.id,say('Quote this message'),'back','','respond')+(i===-1&&p.seq?btn('takeBack:'+p.id,say('Take back this message'),'undo',hub.jobs.some(j=>j.post===p.id)?say('Take back'):'','respond'):'')}</div>
     ${meta?`<div class="postTag">${esc(meta)}</div>`:''}${cited||quote}
-    ${words.length>900?say`<details class="excerpt"><summary>${postBody(postLead(words).slice(0,150),true)}… <b>Read more</b></summary>${body}</details>`:body}${requestLine(p,t)}${lines}
+    ${words.length>900?say`<details class="excerpt"><summary>${postBody(postLead(words).slice(0,150),true)}… <b>Read more</b></summary>${body}</details>`:body}${requestLine(p,t)}${runLine(p)}${lines}
     ${(p.files||[]).map(id=>fileLink(hub.files.get(id),true)).join('')}${peerMarkup(p)}${push?btn('reviewGit:'+p.id,say('Review the current local commits on this PC'),'go',say('Review push'),'reviewBatch'):''}${resume>=0?btn("continueWork:"+p.id,say`Continue with ${team[resume].name}`,"play",say`Continue with ${esc(team[resume].name)}`,"retryPlan"):""}${retry?btn('retryPlan:'+retry.job,say`Retry plan with ${team[retry.agent].name}`,'restore',say`Retry ${esc(team[retry.agent].name)}’s plan`,'retryPlan'):''}${turnLine(p)}</div></article>`;
  };
  const count=all.length-list.length;
- return `${count>0?btn('earlier',say('Show earlier messages'),'layers',say`Load earlier messages · ${count}`,'earlier'):`<section class="brief"><h1>${esc(t.title)}</h1><p>${t.archived?say('This conversation is archived.'):t.member!=null?say`A private conversation with ${esc(team[t.member].name)}.`:say('Choose recipients above the message box. Replies stay here.')}</p></section>`}${list.map(item).join('')}`;
+ return `${count>0?btn('earlier',say('Show earlier messages'),'layers',say`Load earlier messages · ${count}`,'earlier'):`<section class="brief"><h1>${esc(t.title)}</h1><p>${t.archived?say('This conversation is archived.'):t.member!=null?say`A private conversation with ${esc(team[t.member].name)}.`:say('Choose recipients above the message box. Replies stay here.')}</p></section>`}${list.map(item).join('')}${runTail(t)}`;
 }
 
 // Only the dedicated desktop window follows an activated Windows toast.

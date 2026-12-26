@@ -5,6 +5,7 @@ import time
 import uuid
 
 import profiles
+import withdrawn
 
 KINDS = {
     'decision': ('D', ('proposed', 'accepted', 'retired')),
@@ -81,7 +82,7 @@ def save_brief(db, project, args):
 
 def records(db, project, kind=None, statuses=None):
     rows = [view(r) for r in db.execute(
-        'select * from asterhall_records where project=? order by created desc, number desc', (project,))]
+        f'select * from asterhall_records where project=? and {withdrawn.RECORDS} order by created desc, number desc', (project,))]
     return [r for r in rows if (kind is None or r['kind'] == kind) and (statuses is None or r['status'] in statuses)]
 
 
@@ -184,8 +185,8 @@ def handoff(db, project, thread, agent, body, post, written=True):
 
 def handoffs(db, project, thread=None, limit=12):
     """Latest handoff per agent and conversation, newest first. This conversation leads."""
-    rows = db.execute("""select h.*,t.title from asterhall_handoffs h left join threads t on t.id=h.thread
-        where h.project=? order by h.created desc, h.rowid desc""", (project,)).fetchall()
+    rows = db.execute(f"""select h.*,t.title from asterhall_handoffs h left join threads t on t.id=h.thread
+        where h.project=? and {withdrawn.kept('h.post')} order by h.created desc, h.rowid desc""", (project,)).fetchall()
     seen, result = set(), []
     for row in rows:
         key = row['thread'], row['agent']
@@ -202,7 +203,7 @@ def pulse(db):
     result = {r['project']: dict(stamp=r['stamp'], tasks={}, decisions=0, proposed=0, facts=0, asks=0, mine=0)
               for r in db.execute('select * from asterhall_pulse')}
     blank = lambda key: result.setdefault(key, dict(stamp=0, tasks={}, decisions=0, proposed=0, facts=0, asks=0, mine=0))
-    for r in db.execute('select project,kind,status,count(*) as n from asterhall_records group by 1,2,3'):
+    for r in db.execute(f'select project,kind,status,count(*) as n from asterhall_records where {withdrawn.RECORDS} group by 1,2,3'):
         item = blank(r['project'])
         if r['kind'] == 'task':
             item['tasks'][r['status']] = r['n']
@@ -212,7 +213,7 @@ def pulse(db):
             item['decisions'] = r['n']
         elif r['status'] == 'proposed':
             item['proposed'] = r['n']
-    for r in db.execute("select project,recipient,count(*) as n from asterhall_mail where stage='open' and kind!='tell' group by 1,2"):
+    for r in db.execute(f"select project,recipient,count(*) as n from asterhall_mail where stage='open' and kind!='tell' and {withdrawn.kept('post')} group by 1,2"):
         blank(r['project'])['mine' if r['recipient'] == -1 else 'asks'] += r['n']
     return result
 

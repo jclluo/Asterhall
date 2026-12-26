@@ -58,8 +58,18 @@ class Team(unittest.TestCase):
     stub = test_parallel.Tests.stub
     setUp = test_parallel.Tests.setUp
     send = test_parallel.Tests.send
-    done = test_parallel.Tests.done
     CARRY = dict(depth='standard', parts=list(packets.PARTS))
+
+    def done(self):
+        """A relay releases its last agent first and writes its closing note a moment later."""
+        limit = time.monotonic() + 10
+        while True:
+            posts = test_parallel.Tests.done(self)
+            closed = {p.get('quote') for p in posts if p['author'] == -2 and p.get('tag') == 'Relay'}
+            if all(p['id'] in closed for p in posts if p.get('steps')):
+                return posts
+            self.assertLess(time.monotonic(), limit, 'The relay never closed.')
+            time.sleep(.02)
 
     def simulate(self, reply):
         self.turns = []

@@ -45,11 +45,14 @@ else:
     check(start['method'],'thread/start')
     check(start['params']['sandbox'],'workspace-write')
     check(start['params']['model'],'example')
-    check(start['params']['approvalsReviewer'],'auto_review')
-    reviewer='user' if mode=='manual' else 'auto_review'
-    send(id=2,result=dict(thread=dict(id='T'),approvalPolicy='on-request',approvalsReviewer=reviewer,
+    strict=mode in ('strict','loose')
+    policy='never' if strict else 'on-request'
+    check(start['params']['approvalPolicy'],policy)
+    check(start['params'].get('approvalsReviewer'),None if strict else 'auto_review')
+    reviewer='user' if mode=='manual' else None if strict else 'auto_review'
+    send(id=2,result=dict(thread=dict(id='T'),approvalPolicy='on-request' if mode=='loose' else policy,approvalsReviewer=reviewer,
                            sandbox=dict(type='dangerFullAccess' if mode=='unsafe' else 'workspaceWrite',networkAccess=False)))
-    if mode=='unsafe':
+    if mode in ('unsafe','loose'):
         assert not sys.stdin.buffer.readline()
         sys.exit()
     request=read()
@@ -58,9 +61,16 @@ else:
     check(turn['effort'],'high')
     check(turn['input'][0],dict(type='text',text='Work test'))
     check(turn['sandboxPolicy'],dict(type='workspaceWrite',networkAccess=False))
-    check(turn['approvalPolicy'],'on-request')
-    check(turn['approvalsReviewer'],reviewer)
+    check(turn['approvalPolicy'],policy)
+    check(turn.get('approvalsReviewer'),reviewer)
     send(id=3,result=dict(turn=dict(id='U')))
+    if strict:
+        ctx=dict(threadId='T',turnId='U')
+        send(id=7,method='item/commandExecution/requestApproval',params=dict(**ctx,itemId='x',command='npm install',cwd='.'))
+        check(read(),dict(id=7,result=dict(decision='decline')))
+        send(method='item/completed',params=dict(**ctx,item=dict(type='agentMessage',phase='final_answer',text='Codex done')))
+        send(method='turn/completed',params=dict(threadId='T',turn=dict(id='U',status='completed')))
+        sys.exit()
     ctx=dict(threadId='T',turnId='U')
     send(method='item/completed',params=dict(**ctx,item=dict(type='agentMessage',phase='commentary',text='progress')))
     for thread,decision in [('other','decline'),('T','accept')]:
@@ -165,9 +175,10 @@ class Review(unittest.TestCase):
         self.perms.withdraw(key)
         self.assertEqual(self.perms.list(),[])
 
-    def simulate(self,mode,expected):
+    def simulate(self,mode,expected,policy=None):
         agent=2 if mode=='claude' else 0
         job=c.Job('test',agent,'work','request',self.root,'',dict(model='example',effort='high'),False)
+        job.permissions.policy=policy
         launched=[]
         def run(argv,**kwargs):
             launched.append(argv)
@@ -209,6 +220,23 @@ class Review(unittest.TestCase):
     def test_codex_work(self):
         self.assertEqual(self.simulate('codex',[('Command',True,False),('File change',False,False),
                                                ('Additional permissions',False,False)]),('Codex done',''))
+
+    def test_codex_cannot_approve_itself_in_an_unattended_run(self):
+        asked=[]
+        def refuse(item):
+            asked.append(item['tool'])
+            return False
+        self.assertEqual(self.simulate('strict',[],refuse),('Codex done',''))
+        self.assertEqual(asked,['Command'])
+        # A Codex that keeps its own approval policy gets no turn.
+        self.assertIn('No turn was sent',self.simulate('loose',[],refuse)[1])
+
+    def test_claude_asks_asterhall_in_an_unattended_run(self):
+        with patch.object(c.discovery,'locate',return_value=Path('claude.exe')):
+            for strict,mode in [(False,'auto'),(True,'default')]:
+                cmd=c.command(2,True,[],None,strict)
+                self.assertEqual(cmd[cmd.index('--permission-mode')+1],mode)
+                self.assertIn('--permission-prompt-tool',cmd)
 
     def test_manual_reviewer_fallback(self):
         self.assertEqual(self.simulate('manual',[('Command',True,False),('File change',False,False),

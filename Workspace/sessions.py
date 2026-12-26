@@ -39,6 +39,7 @@ class Seat:
         self.why = why
         self.reached = 0
         self.sent = False
+        self.copied = False    # This turn moved to a copy, because something else held the original.
 
     def text(self, prompt):
         """A continued session only needs what changed. A new one needs the whole packet."""
@@ -67,7 +68,7 @@ class Seat:
         self.cwd = str(cwd)
 
     def view(self):
-        return dict(policy=self.policy, resume=self.resume, why=self.why, turns=self.turns, used=self.used, size=self.size)
+        return dict(policy=self.policy, resume=self.resume, why=self.why, turns=self.turns, used=self.used, size=self.size, copied=self.copied)
 
 
 def habit(db, thread, agent):

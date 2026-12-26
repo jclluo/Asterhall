@@ -50,8 +50,9 @@ def parse(line):
                 ref=(ref[1].upper(), int(ref[2])) if ref else None)
 
 
-def extract(text, verbs=None):
+def extract(text, verbs=None, read=None):
     """Split a reply into what people read and the lines Asterhall files, optionally only some kinds of line."""
+    read = read or parse
     kept, found, fence = [], [], None
     for line in text.splitlines():
         mark = re.match(r'^\s*(`{3,}|~{3,})', line)
@@ -60,7 +61,7 @@ def extract(text, verbs=None):
                 fence = mark[1][0]
             elif mark[1][0] == fence:
                 fence = None
-        item = parse(line) if fence is None and not mark else None
+        item = read(line) if fence is None and not mark else None
         if item is None or verbs and item['verb'] not in verbs:
             # Blank lines collapse in prose. Code keeps every line it came with.
             if line or fence is not None or not kept or kept[-1]:

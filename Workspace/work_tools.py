@@ -73,19 +73,25 @@ class Channel:
                 pending[1](allow)
 
 
+def codex_missing(detail):
+    return 'no rollout found' in detail or 'thread not found' in detail
+
+
 class Codex(Channel):
     def start(self, flags):
         self.thread = self.turn = None
         self.changes = {}
         self.messages = []
-        self.opening = 2
+        self.opening, self.held = 2, False
         self.inputs = []
         for i, flag in enumerate(flags):
             if flag == '--image':
                 self.inputs.append(dict(type='localImage', path=flags[i + 1]))
         self.policy = dict(cwd=str(self.job.tree), approvalPolicy='on-request', approvalsReviewer='auto_review')
-        if not self.work:
-            # A plan cannot ask to leave its read-only sandbox.
+        self.strict = bool(self.job.permissions.policy)
+        if not self.work or self.strict:
+            # A plan cannot ask to leave its read-only sandbox. A turn nobody watches cannot leave its project sandbox,
+            # because Codex's own reviewer could agree to that without Asterhall.
             self.policy = dict(cwd=str(self.job.tree), approvalPolicy='never')
         if self.job.settings.get('model'):
             self.policy['model'] = self.job.settings['model']
@@ -96,7 +102,21 @@ class Codex(Channel):
         rid, result = message.get('id'), message.get('result') or {}
         sandbox = 'workspace-write' if self.work else 'read-only'
         if 'error' in message:
-            if rid == 2 and self.seat and self.seat.resume:
+            detail = str((message['error'] or {}).get('message', '')).lower()
+            if rid == 2 and self.seat and self.seat.resume and not codex_missing(detail):
+                # Codex allows one writer per thread, and the desktop app keeps that place for hours.
+                # A copy has the whole history and leaves the original alone.
+                self.held = 'active writer' in detail
+                self.opening = 5
+                self.send(id=5, method='thread/fork', params=dict(
+                    self.policy, sandbox=sandbox, threadId=self.seat.native, excludeTurns=True))
+                return
+            if rid in (2, 5) and self.seat and self.seat.resume:
+                if rid == 5 and self.seat.policy == 'continue' and not codex_missing(detail):
+                    raise BridgeError('This session is open in another app and could not be copied. Nothing was sent. '
+                                      'Close it there and try again.' if self.held else
+                                      'Codex could not continue or copy this session. Nothing was sent. '
+                                      'Try again, or choose Always start new for this message.')
                 # The earlier thread is gone. No turn was sent, so a new thread is safe.
                 self.seat.miss()
                 self.opening = 4
@@ -117,11 +137,11 @@ class Codex(Channel):
                 if sandbox.get('type') != 'readOnly' or result.get('approvalPolicy') != 'never':
                     raise BridgeError('Codex could not confirm the read-only sandbox. No turn was sent.')
             elif (sandbox.get('type') != 'workspaceWrite' or sandbox.get('networkAccess') is not False
-                    or result.get('approvalPolicy') != 'on-request'
-                    or reviewer not in ('auto_review','guardian_subagent','user')):
+                    or result.get('approvalPolicy') != self.policy['approvalPolicy']
+                    or not self.strict and reviewer not in ('auto_review','guardian_subagent','user')):
                 raise BridgeError('Codex could not confirm the project sandbox and approval policy. No turn was sent.')
             # Respect an installed CLI that requires manual approval. Do not retry a submitted turn.
-            if self.work:
+            if self.work and not self.strict:
                 self.policy['approvalsReviewer'] = reviewer
                 if reviewer == 'user':
                     self.job.phase = 'Working · Manual review'
@@ -130,7 +150,7 @@ class Codex(Channel):
                 raise InterruptedError
             text = self.seat.text(self.prompt) if self.seat else str(self.prompt)
             if self.seat:
-                self.seat.native, self.seat.sent = self.thread, True
+                self.seat.native, self.seat.sent, self.seat.copied = self.thread, True, rid == 5
             turn = dict(self.policy, threadId=self.thread, input=[dict(type='text', text=text), *self.inputs],
                         sandboxPolicy=dict(type='workspaceWrite', networkAccess=False) if self.work else
                         dict(type='readOnly', networkAccess=False))

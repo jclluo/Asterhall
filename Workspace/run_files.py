@@ -32,12 +32,15 @@ def runs(host,thread,selected=None):
             from jobs j join posts p on p.id=j.post and p.thread=j.thread
             where j.thread=? and j.mode='work' and (? is null or j.post=?)
             group by j.post order by started desc limit 100""",(thread,selected,selected)).fetchall()
+        loops={r[0] for r in db.execute('select request from asterhall_persist where thread=?',(thread,))}
     results=[]
     for run,start,end,agents,active in records:
         if not re.fullmatch('[0-9a-f]{32}',run or ''):continue
         members=[int(a) for a in agents.split(',')]
-        results.append(dict(id=run,started=start,ended=end,agents=members,
-                            active=bool(active),parallel=len(members)>1))
+        # A persistent run has one worker, but its files stay in a separate copy as well.
+        apart=host.persist.live(run)
+        results.append(dict(id=run,started=start,ended=end,agents=members,persist=run in loops,
+                            active=bool(active) or apart is not None,parallel=len(members)>1 or run in loops))
     if selected and not results:raise ValueError('No such Work run in this conversation.')
     return results
 
@@ -82,6 +85,11 @@ def working(host,thread,run,agent):
     work=root/'work'
     parallel.verify(work,True)
     tree=work/str(agent)
+    if run['persist']:
+        loop=host.persist.live(run['id'])
+        if not loop:return None,None
+        parallel.verify(tree,True)
+        return tree,loop.draft.baseline
     with host.LOCK:
         job=next((j for j in host.RUNNING.values() if j.thread==thread and j.agent==agent
                   and j.request==run['id'] and j.parallel and j.tree==tree),None)
@@ -229,7 +237,10 @@ def from_message(host,thread,body,raw):
     if not allowed(rel):return None
     with host.database() as db:
         if not db.execute("""select 1 from jobs where thread=? and post=? and mode='work'
-                      group by post having count(distinct agent)>1""",(thread,run)).fetchone():return None
+                      group by post having count(distinct agent)>1""",(thread,run)).fetchone():
+            # The commander and the worker talk about the same copy.
+            agent=host.persist.worker(db,run)
+            if agent is None:return None
     try:
         resolved=target(host,dict(thread=thread,run=run,agent=agent,asset=rel))
     except (OSError,ValueError):pass

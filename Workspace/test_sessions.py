@@ -40,11 +40,22 @@ elif kind=='codex':
     read()
     ask=read()
     work=ask['params']['sandbox']=='workspace-write'
+    if known.startswith('locked') and ask['method']=='thread/resume':
+        # Another process has this thread open. A copy may still be allowed.
+        send(id=ask['id'],error=dict(code=-32600,message='thread '+ask['params']['threadId']+' already has an active writer'))
+        ask=read()
+        assert ask['method']=='thread/fork' and ask['params']['threadId']=='source' and ask['params']['excludeTurns'],ask
+        if known=='locked':known='the-copy'
+        else:
+            send(id=ask['id'],error=dict(code=-32600,message='disk full'))
+            ask=read()
+            if ask is None:sys.exit()
+            assert ask['method']=='thread/start',ask
     if ask['method']=='thread/resume' and ask['params']['threadId']!=known:
         send(id=ask['id'],error=dict(message='thread not found'))
         ask=read()
         assert ask['method']=='thread/start',ask
-    name=known if ask['method']=='thread/resume' else 'new-thread'
+    name=known if ask['method'] in ('thread/resume','thread/fork') else 'new-thread'
     send(id=ask['id'],result=dict(thread=dict(id=name),approvalPolicy=ask['params']['approvalPolicy'],approvalsReviewer='auto_review',
          sandbox=dict(type='workspaceWrite' if work or known=='unsafe' else 'readOnly',networkAccess=False)))
     turn=read()
@@ -103,12 +114,12 @@ rl.on('line',line=>{
 class Providers(unittest.TestCase):
     """Each adapter must continue a known session, and fall back safely when it is gone."""
 
-    def turn(self, slot, native, work=False, known='known'):
+    def turn(self, slot, native, work=False, known='known', policy='auto', fails=''):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             row = dict(id='seat', native=native, turns=3, used=None, size=None, seen=0, last=0) if native else None
             job = c.Job('t', slot, 'work' if work else 'plan', 'r', root, '', dict(model='', effort=''), False)
-            job.session = sessions.Seat('t', slot, root, row=row, why='first')
+            job.session = sessions.Seat('t', slot, root, policy=policy, row=row, why='first')
             kind = {0: 'codex', 2: 'claude', 3: 'deepseek'}.get(slot)
             launched = []
 
@@ -123,6 +134,9 @@ class Providers(unittest.TestCase):
                 (root / 'acp').write_text(ANTIGRAVITY, encoding='utf8')
             with patch.object(c, 'LAUNCH', launch), patch.object(c.discovery, 'locate', return_value=Path(headless.NODE)):
                 text, error = job.invoke(packets.Packet('FULL PACKET', 'ONLY CHANGES'), work)
+            if fails:
+                self.assertIn(fails, error)
+                return job
             self.assertEqual(error, '')
             name, prompt = json.loads(text)
             return name, prompt, job, launched
@@ -152,6 +166,24 @@ class Providers(unittest.TestCase):
 
     def test_codex_work(self):
         self.check(0, 64000, 256000, 'new-thread', True)
+
+    def test_codex_continues_in_a_copy_when_another_app_holds_the_session(self):
+        for work in (False, True):
+            for policy in ('auto', 'continue'):
+                name, prompt, job, _ = self.turn(0, 'source', work, 'locked', policy)
+                self.assertEqual((name, job.session.native, job.session.key), ('the-copy', 'the-copy', 'seat'))
+                self.assertIn('ONLY CHANGES', prompt)
+                self.assertNotIn('FULL PACKET', prompt)
+                view = job.receipt['session']
+                self.assertEqual((view['resume'], view['copied'], view['turns']), (True, True, 3))
+
+    def test_codex_that_cannot_copy_only_starts_over_when_allowed(self):
+        job = self.turn(0, 'source', True, 'locked-hard', 'continue', fails='open in another app and could not be copied. Nothing was sent.')
+        self.assertEqual((job.session.native, job.session.sent, job.session.resume), ('source', False, True))
+        name, prompt, job, _ = self.turn(0, 'source', True, 'locked-hard', 'auto')
+        self.assertEqual(name, 'new-thread')
+        self.assertIn('FULL PACKET', prompt)
+        self.assertEqual((job.receipt['session']['resume'], job.receipt['session']['copied']), (False, False))
 
     def test_antigravity(self):
         self.check(1, 40000, 1000000, 'new-session')

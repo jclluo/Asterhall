@@ -6,12 +6,13 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager
 import discovery, preferences, parallel, projects, peer, discussion, antigravity
 import acp, deepseek_acp, harnesses, chatfiles, work_tools, git_review
-import archive, mail, packets, relay, sessions, signals
+import archive, mail, packets, persist, relay, sessions, signals
 import profiles as roster
 import alerts
 import language
 import squad
 import themes
+import withdrawn
 from profiles import NAMES, ENGINES, ROLES, provider
 
 BASE=Path(__file__).resolve().parent.parent
@@ -59,6 +60,7 @@ def database(write=False):
 def add(db,thread,p):
     p.setdefault('id',uid());p.setdefault('ts',now())
     db.execute('insert into posts(id,thread,body,created) values(?,?,?,?)',(p['id'],thread,json.dumps(p,ensure_ascii=False),p['ts']))
+    withdrawn.late(db,thread,p)
     return p['id']
 
 def start():
@@ -92,6 +94,7 @@ def start():
                 db.execute("""insert or ignore into asterhall_plan_failures
                     select ?,?,project from threads where id=?""",(r['id'],mid,r['thread']))
 
+    threading.Thread(target=persist.recover,args=(sys.modules[__name__],),daemon=True).start()
     threading.Thread(target=discovery.monitor,daemon=True).start()
 
 def state(after=0,known=None):
@@ -101,14 +104,14 @@ def state(after=0,known=None):
         posts=[]
         for r in db.execute('select seq,thread,body from posts where seq>? order by seq',(after,)):
             posts.append(dict(json.loads(r['body']),seq=r['seq'],thread=r['thread']))
-        jobs=[dict(r) for r in db.execute("select id,thread,agent,mode,created from jobs where stage='running'")]
+        jobs=[dict(r) for r in db.execute("select id,thread,agent,mode,created,post from jobs where stage='running'")]
         threads=projects.threads(db)
         for job in jobs:
             j=RUNNING.get(job['id'])
             if j:job.update(phase=j.phase,parallel=j.parallel,discussion=j.maximum>1,relay=j.relay,wave=j.wave,
                             review=j.is_review,permissions=j.permissions.list())
         result=dict(retries=retry_options(db),peers=peer.overview(db),peerFiles=peer.peer_files(db,after),projects=projects.catalog(db),plugins=roster.per_bot(preferences.integration),posts=posts,jobs=jobs,threads=threads,settings=preferences.read(db),liveAgents=agents,
-                    look=themes.view(),pulse=archive.pulse(db),sessions=sessions.overview(db),mail=mail.overview(db))
+                    persist=persist.overview(db,after),look=themes.view(),pulse=archive.pulse(db),sessions=sessions.overview(db),mail=mail.overview(db),withdrawn=withdrawn.overview(db))
         if not after or known not in (None,roster.STAMP):
             result.update(agents=agents,roster=roster.PUBLIC,rosterStamp=roster.STAMP,owner=roster.OWNER,
                           models=roster.per_bot(preferences.models),efforts=roster.per_bot(preferences.efforts),
@@ -134,7 +137,8 @@ def dossier(thread):
                     tasks=[dict(r) for r in db.execute("""select t.id,t.requester,t.worker,t.brief,h.status,h.post from tasks t
                       join handoffs h on h.id=t.id where t.thread=? order by t.rowid desc""",(thread,))])
 
-def command(i,work,flags,seat=None):
+def command(i,work,flags,seat=None,strict=False):
+    """`strict` is for turns nobody watches: every request comes to Asterhall, and no harness may approve one itself."""
     if not harnesses.is_native(i):return discovery.harness_command(i)
     path=discovery.locate(i)
     binary=str(path)
@@ -146,7 +150,7 @@ def command(i,work,flags,seat=None):
         stream=['--print','--verbose','--output-format','stream-json']
         if work:
             return [binary,*stream,'--input-format','stream-json','--permission-prompt-tool','stdio',
-                    *flags,*session,'--permission-mode','auto']
+                    *flags,*session,'--permission-mode','default' if strict else 'auto']
         return [binary,*stream,*flags,*session,'--permission-mode','plan']
     return [*discovery.desktop_command(path),'acp',*flags]
 
@@ -196,6 +200,8 @@ class Job:
         self.receipt=None
         self.task=None
         self.relay=''
+        self.loop=''           # Which step of a persistent run this turn is.
+        self.extra={}
         self.handed=False
         self.key=None          # Message ID, when team lines are filed before the reply is posted.
         self.wave=0
@@ -243,7 +249,7 @@ class Job:
             for attempt in range(2):
                 if self.cancel.is_set():raise InterruptedError
                 try:
-                    argv=command(provider(self.agent),work,flags,self.session)
+                    argv=command(provider(self.agent),work,flags,self.session,bool(self.permissions.policy))
                     if self.cancel.is_set():raise InterruptedError
                     env=cli_environment(provider(self.agent)) if harnesses.is_native(provider(self.agent)) else acp.environment(provider(self.agent))
                     env['ASTERHALL_PEER_CONTEXT']=self.peer_context
@@ -263,6 +269,7 @@ class Job:
                     self.cancel.wait(1)
             self.phase='Working' if work else 'Coordinating' if self.parallel else 'Planning'
             if self.maximum>1:self.phase=f'Plan · {self.turn}/{self.maximum}'
+            if self.loop:self.phase=self.loop
             self.permissions.begin(self.tree,work)
             if provider(self.agent)==0 or work and provider(self.agent)==2:
                 return work_tools.exchange(self,proc,prompt,provider(self.agent),flags,work=work)
@@ -318,7 +325,7 @@ class Job:
 
     def file(self,db,text,post,request=None):
         """Move team lines out of a reply and into mail and the archive."""
-        if self.is_review:return text
+        if self.is_review or self.loop:return text
         # Without the project archive only a theme can be filed. Everything else stays part of the reply.
         clean,items=signals.extract(text,None if self.team is not None else ('theme',))
         if self.team is None and not items:return text
@@ -368,9 +375,10 @@ class Job:
                     label='Parallel work' if self.parallel else self.mode.title()
                     if self.is_review:label='Peer review'
                     extra=dict(round=self.turn,maxRounds=self.maximum) if self.maximum>1 else {}
-                    if offer and not error and self.mode=='work' and not self.is_review and not self.parallel:
+                    extra.update(self.extra)
+                    if offer and not error and self.mode=='work' and not self.is_review and not self.parallel and not self.loop:
                         extra['gitReview']=True
-                    if (self.mode=='work' and not self.is_review and not self.failed_plan and
+                    if (self.mode=='work' and not self.is_review and not self.failed_plan and not self.loop and
                             stage in ('error','needs_attention')):
                         extra['resumeAgent']=self.agent
                         if self.integration:extra['heldFiles']=self.integration[1]
@@ -381,13 +389,14 @@ class Job:
                         if not text.strip():text='Left notes for the team.'
                         self.wrap(db,text,key,stage)
                     if self.relay:label=f'Relay {self.relay}'
+                    if self.loop:label=self.loop
                     if self.wave and not self.parallel:
                         label='Team reply'
                         extra['wave']=self.wave
                     if self.session:
                         extra['session']=dict(key=self.session.key,resume=(self.receipt or {}).get('session',{}).get('resume',self.session.resume),
-                                              turn=self.session.turns+1)
-                        sessions.record(db,self.session,temporary=self.parallel)
+                                              turn=self.session.turns+1,**(dict(copied=True) if self.session.copied else {}))
+                        sessions.record(db,self.session,temporary=self.parallel or bool(self.loop))
                     if self.receipt:
                         extra['context']=self.id
                         db.execute('insert or replace into asterhall_context values(?,?,?)',
@@ -401,14 +410,15 @@ class Job:
                     if self.maximum>1:
                         db.execute('update asterhall_plan_turns set reply=?,settled=? where job=?',(post,self.settled,self.id))
                     if self.is_review:peer.finish(db,self,stage,post)
-                    elif stage=='error' and (self.mode=='plan' or self.failed_plan):
+                    elif stage=='error' and not self.loop and (self.mode=='plan' or self.failed_plan):
                         db.execute("insert into asterhall_plan_failures values(?,?,?)",(self.id,post,self.project))
                 more=False
                 if self.maximum>1 and stage=='complete' and self.continue_plan:more=advance_plan(self)
                 if not more:more=follow(self)
-                if not more and not self.relay and alerts.inbox and not any(j is not self and j.request==self.request for j in RUNNING.values()):
+                if not more and not self.relay and not self.loop and alerts.inbox and not any(j is not self and j.request==self.request for j in RUNNING.values()):
                     try:
-                        with database() as db:alerts.finished(db,self,NAMES)
+                        with database() as db:
+                            if not withdrawn.hidden(db,self.request):alerts.finished(db,self,NAMES)
                     except sqlite3.Error:pass
             finally:RUNNING.pop(self.id,None)
 
@@ -610,14 +620,14 @@ def overlaps(a,b):
     return a.is_relative_to(b) or b.is_relative_to(a)
 
 def compose(db,thread,agent,text,mode,folder,setting,request,*,history=False,quote=None,before=None,
-            carry=None,policy=None,team=None,focus=None,note='',group=False):
+            carry=None,policy=None,team=None,focus=None,note='',group=False,letters=True):
     """Choose a session, build the packet for it and return an unstarted job."""
     if group:
         policy=policy or sessions.habit(db,thread['id'],agent)
         seat=sessions.Seat(thread['id'],agent,folder,setting['model'],policy,None,'Parallel copies start a new session each run')
     else:seat=sessions.choose(db,thread['id'],agent,folder,setting['model'],policy)
     if seat.policy=='clean' and not seat.resume:carry,history=None,False
-    prompt=context(db,thread,agent,text,mode,history,quote,before,carry=carry,seat=seat,team=team,focus=focus,note=note)
+    prompt=context(db,thread,agent,text,mode,history,quote,before,carry=carry,seat=seat,team=team,focus=focus,note=note,letters=letters)
     job=Job(thread['id'],agent,mode,request,folder,prompt,setting,group)
     job.project=thread['project']
     job.session,job.team,job.carry=seat,team,carry
@@ -647,7 +657,7 @@ def briefed(original):
 
 def follow(last):
     """Called under LOCK. Give one more turn to agents with unread questions or answers, up to the confirmed limit."""
-    if last.relay or last.parallel or last.is_review or any(j is not last and j.request==last.request for j in RUNNING.values()):
+    if last.relay or last.loop or last.parallel or last.is_review or any(j is not last and j.request==last.request for j in RUNNING.values()):
         return False
     with database(True) as db:
         row=db.execute('select seq,body from posts where id=?',(last.request,)).fetchone()
@@ -744,12 +754,13 @@ def advance_plan(last):
 
 def retry_options(db):
     # A newer attempt supersedes this button even if it also failed. Row IDs order simultaneous clicks.
-    return [dict(row) for row in db.execute("""
+    return [dict(row) for row in db.execute(f"""
         select f.message,f.job,j.agent,j.thread,j.post,f.project,coalesce(turn.round,1) as round
         from asterhall_plan_failures f join jobs j on j.id=f.job left join asterhall_plan_turns turn on turn.job=j.id
         join threads t on j.thread=t.id join posts p on p.id=j.post and p.thread=t.id
         where t.archived=0 and t.project=f.project and j.stage in ('error','interrupted')
         and json_extract(p.body,'$.author')=-1 and json_extract(p.body,'$.tag') in ('Plan','Parallel work')
+        and j.post not in {withdrawn.POSTS}
         and not exists(select 1 from jobs n where n.post=j.post and n.agent=j.agent and n.rowid>j.rowid)
         """)]
 
@@ -808,15 +819,16 @@ def preview(db,args):
     project=projects.get(db,thread['project'])
     for i in targets:projects.allowed(project,i)
     carry,choices=packets.options(args.get('carry')),sessions.checked(args.get('sessions'),targets)
-    steps=relay.steps(args,targets)
+    loop=persist.options(args,targets)
+    steps=None if loop else relay.steps(args,targets)
     settings,folder=projects.settings(db,project),projects.root(db,PROJECTS,thread['project'])
     mode='work' if args.get('mode')=='work' else 'plan'
     focus=packets.task_focus(db,linked_task(db,args['task'],thread['project'])) if args.get('task') else None
     result=[]
     for n,i in enumerate(targets):
-        job=compose(db,thread,i,text,steps[n]['mode'] if steps else mode,folder,settings[i],None,quote=args.get('quote') or None,
-                    carry=carry,policy=choices.get(i),team=projects.team(project) if carry is not None else None,focus=focus,
-                    group=mode=='work' and len(targets)>1 and not steps)
+        job=compose(db,thread,i,text,steps[n]['mode'] if steps else 'plan' if loop and i!=loop['worker'] else mode,folder,settings[i],None,quote=args.get('quote') or None,
+                    carry=carry,policy=choices.get(i),team=projects.team(project) if carry is not None and not loop else None,focus=focus,letters=not loop,
+                    group=bool(loop) or mode=='work' and len(targets)>1 and not steps)
         result.append(dict(packets.receipt(job.prompt,job.session),agent=i))
     return result
 
@@ -825,7 +837,7 @@ def desk(project):
     """Everything the project desk shows."""
     with database() as db:
         row=projects.get(db,project)
-        letters=[dict(r) for r in db.execute("""select * from asterhall_mail where project=? and kind!='tell'
+        letters=[dict(r) for r in db.execute(f"""select * from asterhall_mail where project=? and kind!='tell' and {withdrawn.kept('post')}
             order by stage='open' desc,created desc limit 60""",(project,))]
         return dict(project=project,team=projects.team(row),brief=archive.brief(db,project),records=archive.records(db,project),
                     handoffs=archive.handoffs(db,project),mail=letters)
@@ -867,11 +879,13 @@ def action(path,args,uploads=()):
             if path=='tool-details':return job.permissions.details(args.get('request'))
             job.permissions.decide(args.get('request'),args.get('allow'),args.get('reads',False),args.get('review'))
         return dict(ok=True)
+    if path=='persist':return persist.action(sys.modules[__name__],args)
     if path=='squad':return squad.action(sys.modules[__name__],args)
     if path=='theme':
         themes.change(args)
         return themes.view()
     if path=='retry-plan':return retry_plan(args)
+    if path=='take-back':return withdrawn.action(sys.modules[__name__],args)
     if path=='peer-decision':return peer.decide(args)
     if path in ('record','brief','answer','session'):return desk_action(path,args)
     if path=='briefing':
@@ -910,8 +924,9 @@ def action(path,args,uploads=()):
             if path=='project':
                 if args.get('id') and db.execute("select 1 from jobs j join threads t on t.id=j.thread where t.project=? and j.stage='running'",(args['id'],)).fetchone():
                     raise ValueError('Wait for this project’s jobs to finish.')
+                if args.get('id') and persist.busy(db,project=args['id']):raise ValueError('Wait for this project’s jobs to finish.')
                 return projects.save(db,args,PROJECTS)
-            if any(j.thread==args.get('thread') for j in RUNNING.values()):
+            if any(j.thread==args.get('thread') for j in RUNNING.values()) or persist.busy(db,thread=args.get('thread') or ''):
                 raise ValueError('Wait for this conversation’s runs to finish.')
             if db.execute("select 1 from asterhall_peers where thread=? and stage in ('pending','running')",(args.get('thread'),)).fetchone():
                 raise ValueError('Finish or decline the pending peer review before moving it.')
@@ -927,8 +942,9 @@ def action(path,args,uploads=()):
     if mode not in ('plan','work') or not isinstance(targets,list) or len(targets)>len(NAMES) or any(type(i)!=int or i not in roster.SLOTS for i in targets) or len(set(targets))!=len(targets):raise ValueError('Invalid recipients.')
     if targets and args.get('confirmed') is not True:raise ValueError('Review recipients first.')
     maximum=discussion.limit(args)
-    steps=relay.steps(args,targets)
-    group=mode=='work' and len(targets)>1 and not steps
+    loop=persist.options(args,targets)
+    steps=None if loop else relay.steps(args,targets)
+    group=mode=='work' and len(targets)>1 and not steps and not loop
     carry=packets.options(args.get('carry'))
     choices=sessions.checked(args.get('sessions'),targets)
     exchanges=mail.limit(args)
@@ -944,7 +960,8 @@ def action(path,args,uploads=()):
     if not isinstance(briefs,dict) or any(k not in [str(i) for i in targets] or not isinstance(v,str) or len(v)>500 for k,v in briefs.items()):
         raise ValueError('Invalid assignments.')
     if group and args.get('parallel') is not True:raise ValueError('Review parallel assignments before sending.')
-    pending=[]
+    if loop:persist.approve(sys.modules[__name__],tid,loop)
+    pending,run=[],None
     with LOCK:
         with chatfiles.rollback_files() as created, database(True) as db:
             if db.execute('select 1 from receipts where id=? and thread=?',(rid,tid)).fetchone():return dict(ok=True)
@@ -967,10 +984,11 @@ def action(path,args,uploads=()):
             if mode=='work' and targets:git_review.available(workdir)
             quote=args.get('quote') or None
             if quote and not db.execute('select 1 from posts where thread=? and id=?',(tid,quote)).fetchone():raise ValueError('Quote not found.')
+            if quote and withdrawn.hidden(db,quote):raise ValueError('That message was taken back. Remove the quote first.')
             settings=projects.settings(db,project)
             if 'settings' in args and args['settings']!=[settings[i] for i in targets]:
                 raise ValueError('Agent settings changed. Review the request again.')
-            post=dict(id=uid(),author=-1,text=text,targets=targets,tag=('Parallel work' if group else 'Relay' if steps else mode.title()) if targets else 'Saved locally')
+            post=dict(id=uid(),author=-1,text=text,targets=targets,tag=('Parallel work' if group else 'Relay' if steps or loop else mode.title()) if targets else 'Saved locally')
             if mode=='plan' or group:post['planning']=dict(history=args.get('history') is True)
             if maximum>1:
                 post['planning'].update(maxRounds=maximum,settings={str(i):settings[i] for i in targets})
@@ -981,6 +999,7 @@ def action(path,args,uploads=()):
                                       sessions={str(i):v for i,v in choices.items()},
                                       settings={str(i):settings[i] for i in [*targets,*on_call]})
             if steps:post['steps']=steps
+            if loop:post['persist']=loop
             focus=None
             task=args.get('task')
             if task is not None:
@@ -991,7 +1010,10 @@ def action(path,args,uploads=()):
             for n,i in enumerate(targets):
                 try:discovery.locate(provider(i))
                 except FileNotFoundError:raise ValueError(ENGINES[i]+' is updating or unavailable. Asterhall will keep checking.')
-                if any(j.agent==i or (mode=='work' and j.mode=='work' and overlaps(j.cwd,workdir)) for j in RUNNING.values()):raise ValueError('Agent or workspace busy. Wait for the active run to finish.')
+                if any(j.agent==i or (mode=='work' and j.mode=='work' and not loop and overlaps(j.cwd,workdir)) for j in RUNNING.values()) or loop and any(
+                        i in (r.view['commander'],r.view['worker']) for r in persist.ACTIVE.values()):
+                    raise ValueError('Agent or workspace busy. Wait for the active run to finish.')
+                if loop:continue
                 job=compose(db,t,i,text,steps[n]['mode'] if steps else mode,workdir,settings[i],post['id'],
                             history=args.get('history') is True,quote=quote,carry=carry,policy=choices.get(i),
                             team=crew,focus=focus,group=group)
@@ -1018,7 +1040,9 @@ def action(path,args,uploads=()):
             if mode=='work':db.execute('insert into asterhall_job_roots values(?,?)',(post['id'],t['project']))
             if task and mode=='work' and task['status'] in ('todo','blocked','review'):archive.change(db,task['id'],status='doing')
             launch(db,pending)
+            if loop:run=persist.Run(sys.modules[__name__],persist.opening(db,post,tid,t['project'],now()),post,workdir,settings,history=args.get('history') is True)
         for j in pending:RUNNING[j.id]=j
+        if run:persist.start(sys.modules[__name__],run)
         if group:threading.Thread(target=coordinate,args=(pending,briefs,exchanges),daemon=True).start()
         elif steps:threading.Thread(target=relay.run,args=(pending,steps,exchanges),daemon=True).start()
         else:
